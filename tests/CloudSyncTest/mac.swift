@@ -15,8 +15,8 @@ final class Mac: @unchecked Sendable {
     var more: [(name: String, folder: URL)] = []
     var records = CloudSaveRecords()
     var before: Double?
-    /// While which time the game was downloaded, until it is started.
-    var loaded: ClosedRange<Date>?
+    /// While which times the game was downloaded and updated, until it is started.
+    var loaded: [ClosedRange<Date>] { records.times("1") }
     var said: CloudSaves.State?
     var notes: [String] = []
     /// The arguments the programs got.
@@ -75,10 +75,10 @@ final class Mac: @unchecked Sendable {
         bring(files)
     }
     private func bring(_ files: [String: String]) {
-        let begun = Date(timeIntervalSince1970: (world.now + world.ahead).rounded(.down)), first = min(begun, loaded?.lowerBound ?? begun)
+        records.downloadBegins("1", now: Date(timeIntervalSince1970: (world.now + world.ahead).rounded(.down)))
         for (name, text) in files { write(name, text) }
         world.pass(5)
-        loaded = first...max(Date(timeIntervalSince1970: world.now + world.ahead), loaded?.upperBound ?? begun)
+        records.downloadEnded("1", now: Date(timeIntervalSince1970: world.now + world.ahead))
     }
     private func download(to place: String) {
         try? FileManager.default.removeItem(at: game)
@@ -111,7 +111,12 @@ final class Mac: @unchecked Sendable {
     private(set) var uploads = false
     /// No room for another copy.
     var isFull = false
+    /// The disk is full once so many of the cloud's saves are in place, and the ones from before can't be put back either.
+    var fullAfter: Int?
+    private var placed: [String] = []
     func hasInBackups(_ text: String) -> Bool { MadeUp.list(backups).contains { String(decoding: $0.data, as: UTF8.self) == text } }
+
+    func hasOfCloud(_ text: String) -> Bool { MadeUp.list(backups).contains { $0.name.contains("/Cloud/") && String(decoding: $0.data, as: UTF8.self) == text } }
 
     private func backUp(_ sources: [CloudSaveBackup.Source]) -> Bool {
         // Each a second later than the last: a backup is named by its second.
@@ -120,6 +125,21 @@ final class Mac: @unchecked Sendable {
                                    now: Date(timeIntervalSince1970: 1_700_000_000 + Double(copies)), reserve: isFull ? .max / 2 : 0, home: URL(fileURLWithPath: "/nowhere")).isKept
     }
     private var copies = 0
+    /// This Mac's saves to Backups, before the cloud's take their place. With `fullAfter` it is done here as far as it goes: the sync ends there.
+    private func backUpOwn(_ sources: [CloudSaveBackup.Source], whole: Bool) -> Bool {
+        guard backUp(sources) else { return false }
+        guard let room = fullAfter, let here = SaveFolder.read(folder) else { return true }
+        let theirs = whole ? world.epic().last?.files ?? [:] : Dictionary(uniqueKeysWithValues: world.gog().map { (String($0.key.dropFirst("saves/".count)), $0.value) })
+        let come = theirs.filter { whole || record.there[SaveFolder.key($0.key)] != MadeUp.hash(Data($0.value.utf8)) }
+        try? SaveUndo.begin(SaveFolder(saves: here.saves.filter { whole || come[$0.value.path] != nil }), in: folder, at: undo)
+        placed = come.keys.sorted().prefix(room).map { $0 }
+        for name in placed { write(name, come[name]!) }
+        return false
+    }
+    /// A conflict puts nothing in place, so nothing was cut off.
+    private func ended(_ state: CloudSaves.State) {
+        if state == .conflict, fullAfter != nil, SaveUndo.isOpen(at: undo) { SaveUndo.takeBack(folder, at: undo, came: placed) }
+    }
     /// Those the sync may go by, as the stores look for them.
     private func copies(of name: String, _ saves: URL) -> [URL] { CloudSaveBackup.copies(of: name, game: "Probe", store: "Store", since: [game, saves], backups: backups) }
 
@@ -145,7 +165,11 @@ final class Mac: @unchecked Sendable {
 
     /// What every round begins with, network or not.
     private func look(_ round: SaveRound, _ filter: SaveFilter, whole: Bool) {
-        for (key, record) in records.games { records.games[key] = record.looked(round, undo: CloudSaveRecords.undo(key, in: store), filter: filter, whole: whole, loaded: loaded) }
+        for (key, record) in records.games {
+            let undo = CloudSaveRecords.undo(key, in: store), place = URL(fileURLWithPath: record.folder, isDirectory: true)
+            let takesBack = round == .start && (!SaveUndo.isOpen(at: undo) || backUp([CloudSaveBackup.Source(name: "saves", folder: place, filter: filter)]))
+            records.games[key] = record.looked(round, undo: undo, takesBack: takesBack, filter: filter, whole: whole, loaded: loaded)
+        }
     }
 
     @discardableResult
@@ -162,11 +186,11 @@ final class Mac: @unchecked Sendable {
             }
             return said!
         }
-        defer { if round == .start, !gone { loaded = nil } }  // the game starts then
+        defer { if round == .start, !gone { _ = records.starts("1") } }  // the game starts then
         look(round, SaveFilter(), whole: false)
         guard world.online else { return .failed }
         let places = [(name: "saves", folder: folder)] + more
-        let sync = GOGCloudSync(id: "1", system: "windows", game: "Probe", turn: turn, backUp: { self.backUp($0?.map { .cloud($0) } ?? places.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) }) },
+        let sync = GOGCloudSync(id: "1", system: "windows", game: "Probe", turn: turn, backUp: { $0.map { self.backUp($0.map { .cloud($0) }) } ?? self.backUpOwn(places.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) }, whole: false) },
                                 run: { await self.through($0) { self.world.gogdl($0) } }, note: { self.notes.append($0) },
                                 keep: { self.keep($0, CloudSaveRecords.key("1/\($1.name)", $1.folder)) })
         said = await sync.sync(places.map { place in
@@ -174,6 +198,7 @@ final class Mac: @unchecked Sendable {
             return GOGCloudSync.Folder(location: GOGSaves.Location(name: place.name, folder: place.folder), record: records.games[key] ?? CloudSaveRecord(),
                                        undo: CloudSaveRecords.undo(key, in: store), before: before, loaded: loaded, copies: copies(of: place.name, place.folder))
         }, round)
+        ended(said!)
         return said!
     }
 
@@ -187,13 +212,14 @@ final class Mac: @unchecked Sendable {
             return said!
         }
         let filter = world.filter, own = CloudSaveBackup.Source(name: "saves", folder: folder, filter: filter), key = key
-        defer { if round == .start, !gone { loaded = nil } }
+        defer { if round == .start, !gone { _ = records.starts("1") } }
         look(round, filter, whole: true)
         let sync = EpicCloudSync(app: "ProbeGame", folder: folder, filter: filter, game: "Probe", undo: undo, loaded: loaded, copies: copies(of: "saves", folder), turn: turn,
-                                 backUp: { self.backUp([$0.map { .cloud($0) } ?? own]) },
+                                 backUp: { $0.map { self.backUp([.cloud($0)]) } ?? self.backUpOwn([own], whole: true) },
                                  run: { arguments, folder in await self.through(arguments) { self.world.legendary($0, folder: folder ?? self.folder) } },
                                  note: { self.notes.append($0) }, keep: { self.keep($0, key) })
         said = await sync.sync(record, round)
+        ended(said!)
         return said!
     }
 }

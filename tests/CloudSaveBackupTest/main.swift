@@ -73,6 +73,7 @@ struct CloudSaveBackupTest {
         oneTooManySendsTheOldestAway()
         theSameAgain()
         theCloudsByContent()
+        await twoAtOnce()
         clocks()
         othersStay()
         fullDisk()
@@ -479,6 +480,45 @@ struct CloudSaveBackupTest {
         check(EpicInstall.movedSaveFolder(of: "Fox", fromJSON: Data(), mac: mac) == nil, "no list, nothing to correct")
         check(EpicStore.movedArguments("Fox", URL(fileURLWithPath: drive + "/Fox/Saves", isDirectory: true))
               == ["sync-saves", "Fox", "-y", "--accept-path", "--skip-upload", "--skip-download", "--save-path", drive + "/Fox/Saves"], "after a move legendary is told the new folder, and no save moves with it")
+    }
+
+    /// Two at once for one game, before an update and for the sync it waits for no more: each is whole, or knows of the other's.
+    @MainActor
+    static func twoAtOnce() async {
+        var kept = 0, whole = 0
+        for round in 0..<40 {
+            let world = World()
+            for number in 0..<[20, 200][round % 2] { world.write("save \(number)", to: world.saves.appendingPathComponent("\(number).sav")) }
+            async let one = Task.detached { world.backUp(minute: 0) }.value
+            async let other = Task.detached { () -> CloudSaveBackup.Outcome in
+                usleep(UInt32(round % 5) * 700)
+                return world.backUp(minute: 0)
+            }.value
+            kept += await [one, other].filter(\.isKept).count
+            let saves = world.everything(below: world.saves)
+            if world.inBackups.contains(where: { world.everything(below: world.backups.appendingPathComponent($0 + "/My Game")) == saves }) { whole += 1 }
+        }
+        check(kept == 80 && whole == 40, "two copies at once: \(kept) of 80 are kept, \(whole) of 40 whole")
+
+        // The main thread waits for neither.
+        let world = World()
+        world.write("41 h", to: world.saves.appendingPathComponent("a.sav"))
+        let sources = [CloudSaveBackup.Source(name: "My Game", folder: world.saves)], backups = world.backups
+        @Sendable func slow(_: URL) -> Int64 {
+            usleep(400_000)
+            return .max
+        }
+        async let update = CloudSaveBackup.beforeUpdate(sources, game: "My Game", store: "GOG", backups: backups, free: slow)
+        async let fetch = CloudSaveBackup.beforeFetch(sources, game: "Another", store: "GOG", backups: backups, free: slow)
+        let begun = Date()
+        var last = begun, longest = 0.0
+        while Date().timeIntervalSince(begun) < 0.7 {
+            try? await Task.sleep(for: .milliseconds(5))
+            longest = max(longest, Date().timeIntervalSince(last))
+            last = Date()
+        }
+        let both = await [update, fetch], took = Date().timeIntervalSince(begun)
+        check(both == [true, true] && took >= 0.8 && longest < 0.3, "one copy waits for the other, the main thread for none: \(both) after \(took) s, at most \(longest) s without it")
     }
 
     /// The first sync of a game: legendary is asked for the folder alone, with both directions off, and only then.

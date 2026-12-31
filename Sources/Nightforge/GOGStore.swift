@@ -977,9 +977,10 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
                 for (key, record) in self.saveRecords.games where key.hasPrefix(id + "/") {
                     let undo = CloudSaveRecords.undo(key, in: Self.folder), folder = self.installs[id]?.path ?? game.installDir
                     let loaded = self.saveRecords.loadedWith(id, folder, record)
-                    if let looked = await Engine.offMain({ turn.place { record.looked(round, undo: undo, whole: false, loaded: loaded) } }) { self.keep(looked, key) }
+                    let takesBack = round == .start ? await record.mayTakeBack(key, undo: undo, game: game.name, store: "GOG", free: self.free) : false
+                    if let looked = await Engine.offMain({ turn.place { record.looked(round, undo: undo, takesBack: takesBack, whole: false, loaded: loaded) } }) { self.keep(looked, key) }
                 }
-                state = await self.syncNow(game, round, turn)
+                state = await self.syncNow(game, round, turn, isReplaced: isReplaced)
                 // The game still wrote as it went: once more, when it is done. A start that waits brings it up itself.
                 guard round == .end, attempt == 1, turn.takeChanged(), !turn.isClosed, !turn.isHurried else { break }
                 try? await Task.sleep(for: .seconds(syncs.settles))
@@ -992,7 +993,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
         } ?? .failed
     }
 
-    private func syncNow(_ game: Game, _ round: SaveRound, _ turn: SaveTurn) async -> CloudSaves.State {
+    private func syncNow(_ game: Game, _ round: SaveRound, _ turn: SaveTurn, isReplaced: Bool) async -> CloudSaves.State {
         let id = game.gameID.id
         /// GOG can't be asked: what it said before stands, and where it was never asked nobody knows.
         var unasked: CloudSaves.State { hasCloudSaves(game).map { $0 ? .failed : .noCloud } ?? .nothing }
@@ -1017,7 +1018,7 @@ final class GOGStore: ObservableObject, StoreProvider, AccountStore {
             keep: { if !turn.isCalledOff { await self.keep($0, CloudSaveRecords.key("\(id)/\($1.name)", $1.folder)) } })
         let state = await sync.sync(folders, round)
         if round != .start, !turn.isCalledOff, [.synced, .nothing].contains(state) {
-            saveRecords.close(id + "/")
+            saveRecords.close(id + "/", isReplaced: isReplaced)
             save(saveRecords, to: Self.saveRecordsFile)
         }
         return state

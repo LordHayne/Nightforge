@@ -16,8 +16,8 @@ struct GOGCloudSync: Sendable {
         let undo: URL
         /// When 0.4.0 and before last synced the folder (gogdl's own time), for the first look by the new rule.
         var before: Double?
-        /// The game was just loaded with this folder and not started since: a save written in this time came with it.
-        var loaded: ClosedRange<Date>?
+        /// The game was just loaded with this folder and not started since: a save written in these times came with it.
+        var loaded: [ClosedRange<Date>] = []
         /// Its copies in Backups (`CloudSaveBackup.copies`), for the first look by the new rule.
         var copies: [URL] = []
     }
@@ -136,15 +136,21 @@ struct GOGCloudSync: Sendable {
         if round == .start, !plan.take.isEmpty {
             guard await take(&sides) else { return .failed }
         }
+        // Made anew, and all the cloud has is in it: the game's own work. Else that is forgotten only once the cloud's is in Backups, however
+        // many rounds later a save replaces one there.
+        for index in sides.indices where sides[index].plan.give.isDisjoint(with: sides[index].cloud.files.keys) && sides[index].local.names.isSuperset(of: sides[index].cloud.files.keys) {
+            sides[index].record.anew = nil
+        }
         if plan.give.isEmpty {
             guard round != .start else { return .synced }
-            for index in sides.indices { (sides[index].record.open, sides[index].record.anew) = (false, nil) }
+            for index in sides.indices { sides[index].record.open = false }
             await keep(sides)
             return saves.isEmpty ? .nothing : .synced
         }
         if round == .missed, turn.isHurried { return .failed }
         let begun = sides.indices.filter { sides[$0].record.anew == true && !sides[$0].plan.give.isDisjoint(with: sides[$0].cloud.files.keys) }
         guard await backUpCloud(of: begun, &sides) else { return .failed }
+        for index in begun { sides[index].record.anew = nil }
         // Before a start: a round nobody saw the end of, or an upload that didn't come through. It goes up beside the game.
         var given: [Int: Given] = [:]
         for index in sides.indices where !sides[index].plan.give.isEmpty {
@@ -227,7 +233,7 @@ struct GOGCloudSync: Sendable {
                 side.record.agree(name, save.hash, file.hash)
             } else if !side.record.compared, let before = side.folder.before, save.modified.timeIntervalSince1970 <= before, file.modified > before {
                 side.record.here[name] = save.hash  // as gogdl left it at its last sync, and changed in the cloud since
-            } else if side.record.here[name] == nil, side.folder.loaded?.contains(save.modified) == true {
+            } else if side.record.here[name] == nil, side.folder.loaded.contains(save.modified) {
                 side.record.here[name] = save.hash  // came with the game, nobody played it
             } else if !side.record.compared, let content {
                 here = here ?? (side.has && hadAll(side))
@@ -363,7 +369,6 @@ struct GOGCloudSync: Sendable {
             side.record.seen[after.files[name]!.hash] = content
             side.record.sent[name] = nil  // the others may have arrived all the same: the next look tells
         }
-        if arrived.count == given.hashes.count { side.record.anew = nil }
         await keep([side])
         guard arrived.count == given.hashes.count else {
             note("GOG's saves of \(game) (\(side.location.name)): \(given.hashes.count - arrived.count) of \(given.hashes.count) files didn't arrive")

@@ -48,10 +48,10 @@ struct CloudSaveRecord: Codable, Equatable {
     /// a save of that name from now on didn't come out of the cloud's, and the cloud's comes back. An empty folder, or another
     /// one in its place, has nothing in common with the cloud at all.
     /// `whole`: the cloud keeps states, not files (Epic); a single name that went says nothing there.
-    /// `loaded`: while which time a download or an update wrote to the game's folder. A folder made anew while a round is open
+    /// `loaded`: while which times downloads and updates wrote to the game's folder. A folder made anew while a round is open
     /// and not then is the game's own work: some write their saves beside the old ones and change the folders over.
-    mutating func beforeRound(_ names: Set<String>, made now: Double?, whole: Bool = false, loaded: ClosedRange<Date>? = nil) {
-        let own = open && now.map { loaded?.contains(Date(timeIntervalSince1970: $0)) == true } != true
+    mutating func beforeRound(_ names: Set<String>, made now: Double?, whole: Bool = false, loaded: [ClosedRange<Date>] = []) {
+        let own = open && now.map { loaded.contains(Date(timeIntervalSince1970: $0)) } != true
         if names.isEmpty || made != now && !own {
             forget()
         } else if !whole {
@@ -103,10 +103,12 @@ struct CloudSaveRecords: Codable, Equatable {
     var games: [String: CloudSaveRecord] = [:]
     /// Which games keep saves with the store, once it was asked – each version by itself (`GOGStore.hasCloudSaves`).
     var cloud: [String: Bool] = [:]
-    /// When a download or an update began, and while which time it came, until the game is started: what it brings along was
-    /// written then (gogdl and legendary leave a file the time they wrote it at).
+    /// When a download or an update began, and while which time the last one came, until the game is started: what it brings along
+    /// was written then (gogdl and legendary leave a file the time they wrote it at).
     var loading: [String: Date] = [:]
     var loaded: [String: ClosedRange<Date>] = [:]
+    /// The ones before that, each by itself: between two the game may have been played past Nightforge. Optional, for notes from before there was this.
+    var earlier: [String: [ClosedRange<Date>]]?
     /// By game and folder: the saves of a round that wasn't in the cloud when an update began. Where one isn't there any more
     /// afterwards, the round is in Backups alone. Optional, for notes from before there was this.
     var unsent: [String: [String: [String: String]]]?
@@ -139,8 +141,11 @@ struct CloudSaveRecords: Codable, Equatable {
     }
 
     /// `unsent`: for an update (`saves(of:in:)`).
-    mutating func downloadBegins(_ game: String, unsent saves: [String: [String: String]] = [:]) {
-        loading[game] = loading[game] ?? min(Date(), loaded[game]?.lowerBound ?? .distantFuture)
+    mutating func downloadBegins(_ game: String, unsent saves: [String: [String: String]] = [:], now: Date = Date()) {
+        if loading[game] == nil {  // else one was cut off, nobody knows when: that one goes on
+            if let came = loaded.removeValue(forKey: game) { earlier = (earlier ?? [:]).merging([game: [came]]) { $0 + $1 } }
+            loading[game] = now
+        }
         for (folder, saves) in saves where isUnsent(game, folder) {
             unsent = unsent ?? [:]
             unsent![game, default: [:]][folder, default: [:]].merge(saves) { first, _ in first }  // an update before this one was first
@@ -156,9 +161,9 @@ struct CloudSaveRecords: Codable, Equatable {
     /// The saves in an update's reach that aren't in the cloud yet, without what came with the game.
     func saves(of game: String, in reach: [CloudSaveBackup.Source]) -> [String: [String: String]] {
         reach.reduce(into: [:]) { all, source in
-            let folder = Self.path(source.folder), came = time(game)
+            let folder = Self.path(source.folder), came = times(game)
             guard isUnsent(game, folder), let saves = SaveFolder.read(source.folder, filter: source.filter)?.saves else { return }
-            all[folder] = saves.filter { $0.value.size > 0 && came?.contains($0.value.modified) != true }.mapValues(\.hash)
+            all[folder] = saves.filter { $0.value.size > 0 && !came.contains($0.value.modified) }.mapValues(\.hash)
         }
     }
 
@@ -170,24 +175,27 @@ struct CloudSaveRecords: Codable, Equatable {
         } == true
     }
 
-    mutating func downloadEnded(_ game: String) { (loaded[game], loading[game]) = (time(game), nil) }
+    mutating func downloadEnded(_ game: String, now: Date = Date()) {
+        if let began = loading.removeValue(forKey: game) { loaded[game] = began...max(began, now) }
+    }
 
-    /// All of it together, a download and the updates since. One that was cut off, nobody knows when: until now.
-    private func time(_ game: String) -> ClosedRange<Date>? {
-        loading[game].map { $0...max($0, Date(), loaded[game]?.upperBound ?? $0) } ?? loaded[game]
+    /// A download and the updates since, each by itself. One that was cut off, nobody knows when: until now.
+    func times(_ game: String, now: Date = Date()) -> [ClosedRange<Date>] {
+        (earlier?[game] ?? []) + [loaded[game], loading[game].map { $0...max($0, now) }].compactMap { $0 }
     }
 
     /// The game is started: its saves are the player's from now on. True when there was something to forget.
     mutating func starts(_ game: String) -> Bool {
         let (began, came, lay) = (loading.removeValue(forKey: game), loaded.removeValue(forKey: game), unsent?.removeValue(forKey: game))
+        earlier?[game] = nil
         return began != nil || came != nil || lay != nil
     }
 
-    /// The time in which files came to `saves` with the game, as long as nobody has started it. nil for saves outside its folder.
-    func loadedWith(_ game: String, _ folder: URL, _ saves: URL) -> ClosedRange<Date>? {
-        (Self.path(saves) + "/").hasPrefix(Self.path(folder) + "/") || CloudSaveBackup.names(folder, saves) ? time(game) : nil
+    /// The times in which files came to `saves` with the game, as long as nobody has started it. None for saves outside its folder.
+    func loadedWith(_ game: String, _ folder: URL, _ saves: URL) -> [ClosedRange<Date>] {
+        (Self.path(saves) + "/").hasPrefix(Self.path(folder) + "/") || CloudSaveBackup.names(folder, saves) ? times(game) : []
     }
-    func loadedWith(_ game: String, _ folder: URL, _ record: CloudSaveRecord) -> ClosedRange<Date>? { loadedWith(game, folder, record.place(in: folder)) }
+    func loadedWith(_ game: String, _ folder: URL, _ record: CloudSaveRecord) -> [ClosedRange<Date>] { loadedWith(game, folder, record.place(in: folder)) }
 
     /// The save folders noted of a game that lie in `folder`, under their names at the store. All of them: where the store moved
     /// one, two have the same name.
@@ -199,10 +207,11 @@ struct CloudSaveRecords: Codable, Equatable {
         }.sorted { ($0.name, $0.folder.path) < ($1.name, $1.folder.path) }
     }
 
-    /// A round of a game is with the store. The saves of its other version stay as they are until that one is started.
-    mutating func close(_ game: String) {
+    /// A round of a game is with the store. The saves of its other version stay as they are until that one is started. `isReplaced`: an
+    /// update took a save of it away, and no later sync says that it went up: that stays noted until the game is started.
+    mutating func close(_ game: String, isReplaced: Bool) {
         for key in games.keys where key.hasPrefix(game) { games[key]?.open = false }
-        unsent?[String(game.dropLast())] = nil
+        if !isReplaced { unsent?[String(game.dropLast())] = nil }
     }
 
     /// The game was started again while a round's sync still ran: what is open now is the game's new round.
@@ -251,13 +260,21 @@ extension CloudSaveRecord {
         return record
     }
 
-    /// What a round does first, network or not: an unfinished fetch is taken back before a start, and the names in the folder
-    /// are noted. `whole`: the store keeps states (Epic), so what isn't in the copy came with the fetch. `loaded`: as in `beforeRound`.
-    func looked(_ round: SaveRound, undo: URL, filter: SaveFilter = SaveFilter(), whole: Bool, loaded: ClosedRange<Date>? = nil) -> CloudSaveRecord {
+    /// Whether the look before a start may take an unfinished fetch back: the game may have been played on what that one left, so the
+    /// folder goes to Backups first, as it is. `key`: the record's.
+    func mayTakeBack(_ key: String, undo: URL, filter: SaveFilter = SaveFilter(), game: String, store: String, free: @escaping @Sendable (URL) -> Int64) async -> Bool {
+        guard SaveUndo.isOpen(at: undo) else { return true }
+        let place = URL(fileURLWithPath: folder, isDirectory: true), name = key[..<(key.lastIndex(of: "@") ?? key.endIndex)].split(separator: "/", maxSplits: 1).dropFirst().first
+        return await CloudSaveBackup.beforeFetch([.init(name: name.map(String.init) ?? place.lastPathComponent, folder: place, filter: filter)], game: game, store: store, free: free)
+    }
+
+    /// What a round does first, network or not: an unfinished fetch is taken back before a start, if it may be (`mayTakeBack`), and the
+    /// names in the folder are noted. `whole`: the store keeps states (Epic), so what isn't in the copy came with the fetch. `loaded`: as in `beforeRound`.
+    func looked(_ round: SaveRound, undo: URL, takesBack: Bool, filter: SaveFilter = SaveFilter(), whole: Bool, loaded: [ClosedRange<Date>] = []) -> CloudSaveRecord {
         let place = URL(fileURLWithPath: folder, isDirectory: true), drive = folder.split(separator: "/")
         // On a drive that isn't plugged in: nothing went away.
         if drive.count > 1, drive[0] == "Volumes", !FileManager.default.fileExists(atPath: "/Volumes/" + drive[1]) { return self }
-        if round == .start, SaveUndo.isOpen(at: undo) {
+        if round == .start, takesBack, SaveUndo.isOpen(at: undo) {
             SaveUndo.takeBack(place, at: undo, came: whole ? CloudSaveBackup.files(in: place, filter: filter)?.map(\.path) ?? [] : [])
         }
         guard let files = CloudSaveBackup.files(in: place, filter: filter) else { return self }
@@ -272,7 +289,7 @@ extension CloudSaveRecord {
         }
         // One a download or an update put over a save: nobody played it, so it has nothing in common with the cloud's, which comes back.
         // After a round, too: an update may have come before it.
-        for file in files where loaded?.contains(file.modified) == true {
+        for file in files where loaded.contains(file.modified) {
             let name = SaveFolder.key(file.path), noted = [record.here[name], record.sent[name]].compactMap { $0 }
             guard !noted.isEmpty, let now = try? ComponentStore.sha256(of: place.resolvingSymlinksInPath().appendingPathComponent(file.path)), noted.contains(where: { $0 != now }) else { continue }
             record.forget(name)
@@ -281,6 +298,10 @@ extension CloudSaveRecord {
         if round == .start { record.open = true }
         return record
     }
+}
+
+extension [ClosedRange<Date>] {
+    func contains(_ date: Date) -> Bool { contains { $0.contains(date) } }
 }
 
 extension CloudSaveBackup {
@@ -477,6 +498,7 @@ enum SaveUndo {
     static func begin(_ saves: SaveFolder, in folder: URL, at undo: URL) throws {
         let staging = undo.appendingPathExtension("new")
         for old in [staging, undo.appendingPathExtension("done")] { try? FileManager.default.removeItem(at: old) }
+        defer { try? FileManager.default.removeItem(at: staging) }  // half a copy, on a disk that is full now
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         for path in saves.paths { try ExactCopy.put(folder.appendingPathComponent(path), at: path, in: staging) }
         try FileManager.default.moveItem(at: staging, to: undo)

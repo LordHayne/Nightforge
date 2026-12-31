@@ -17,8 +17,8 @@ struct EpicCloudSync: Sendable {
     let game: String
     /// The saves from before a fetch, until it is done.
     let undo: URL
-    /// The game was just loaded with this folder and not started since: a save written in this time came with it.
-    var loaded: ClosedRange<Date>?
+    /// The game was just loaded with this folder and not started since: a save written in these times came with it.
+    var loaded: [ClosedRange<Date>] = []
     /// Its copies in Backups (`CloudSaveBackup.copies`), for the first look by the new rule.
     var copies: [URL] = []
     let turn: SaveTurn
@@ -116,7 +116,7 @@ struct EpicCloudSync: Sendable {
         let theirsNow = new.isEmpty ? [:] : record.seen
         let emptied = Set(local.saves.filter { $0.value.size == 0 && (record.here[$0.key] ?? theirsNow[$0.key]).map { $0 != EpicSaves.empty } == true }.keys)
         let changed = Set(local.saves.filter { record.here[$0.key] != $0.value.hash && theirsNow[$0.key] != $0.value.hash }.keys)
-        let came = changed.allSatisfy { record.here[$0] == nil && loaded?.contains(local.saves[$0]!.modified) == true }  // with the game, nobody played it
+        let came = changed.allSatisfy { record.here[$0] == nil && loaded.contains(local.saves[$0]!.modified) }  // with the game, nobody played it
         let mine = !(came || changed.isSubset(of: emptied))
         if !emptied.isEmpty { record.hollow = true }
         if !new.isEmpty, mine, !local.saves.isEmpty {
@@ -127,7 +127,7 @@ struct EpicCloudSync: Sendable {
                 if EpicSaves.isOne(local, folder, of: states.subtracting([newest])) {
                     guard round == .start else { return .failed }  // the next start fetches it
                     return await take(theirs, states, over: local, staged, &record) ?? .failed
-                } else if !changed.contains(where: { loaded?.contains(local.saves[$0]!.modified) == true }),
+                } else if !changed.contains(where: { loaded.contains(local.saves[$0]!.modified) }),
                           copies.contains(where: { SaveFolder.read($0, filter: filter)?.held(theirs.hashes) == true }) {
                     guard await backUp(staged) else {
                         note("Epic's saves of \(game): not uploaded, the cloud's couldn't be copied to Backups")

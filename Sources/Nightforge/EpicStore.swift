@@ -1260,16 +1260,17 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         // Only a start is in a hurry: a round waits until an update is through.
         return await syncs.run(name, patience: round == .start ? 60 : 3600) { turn in
             guard round != .missed || syncs.starts[name] == start else { return .failed }  // started meanwhile: that round's end sends it all
-            let records = self.saveRecords, open = records.open(appName + "@")
-            let isReplaced = round == .start ? false : await Engine.offMain { records.isReplaced(appName, filter: EpicSaves.filter(of: appName)) }
+            let records = self.saveRecords, open = records.open(appName + "@"), filter = await Engine.offMain { EpicSaves.filter(of: appName) }
+            let isReplaced = round == .start ? false : await Engine.offMain { records.isReplaced(appName, filter: filter) }
             var state = CloudSaves.State.failed
             for attempt in 1...2 {
                 // What is in the save folder is looked at also without a network or a sign-in.
                 for (key, record) in self.saveRecords.games where key.hasPrefix(appName + "@") {
                     let undo = CloudSaveRecords.undo(key, in: Self.folder), loaded = self.saveRecords.loadedWith(appName, game.installDir, record)
-                    if let looked = await Engine.offMain({ turn.place { record.looked(round, undo: undo, filter: EpicSaves.filter(of: appName), whole: true, loaded: loaded) } }) { self.keep(looked, key) }
+                    let takesBack = round == .start ? await record.mayTakeBack(key, undo: undo, filter: filter, game: game.name, store: "Epic", free: self.free) : false
+                    if let looked = await Engine.offMain({ turn.place { record.looked(round, undo: undo, takesBack: takesBack, filter: filter, whole: true, loaded: loaded) } }) { self.keep(looked, key) }
                 }
-                state = await self.syncNow(game, round, turn)
+                state = await self.syncNow(game, round, turn, isReplaced: isReplaced)
                 // The game still wrote as it went: once more, when it is done. A start that waits brings it up itself.
                 guard round == .end, attempt == 1, turn.takeChanged(), !turn.isClosed, !turn.isHurried else { break }
                 try? await Task.sleep(for: .seconds(syncs.settles))
@@ -1282,7 +1283,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
         } ?? .failed
     }
 
-    private func syncNow(_ game: Game, _ round: SaveRound, _ turn: SaveTurn) async -> CloudSaves.State {
+    private func syncNow(_ game: Game, _ round: SaveRound, _ turn: SaveTurn, isReplaced: Bool) async -> CloudSaves.State {
         let appName = game.gameID.id, name = game.name
         guard isSignedIn else { return .failed }
         func installed() -> Data { (try? Data(contentsOf: Legendary.configDir.appendingPathComponent("installed.json"))) ?? Data() }
@@ -1308,7 +1309,7 @@ final class EpicStore: ObservableObject, StoreProvider, AccountStore {
             run: { try? await Legendary.run($0, saves: $1, of: appName, timeout: 300) }, note: { GameLog.note($0) }, keep: { if !turn.isCalledOff { await self.keep($0, key) } })
         let state = await sync.sync(record, round)
         if round != .start, !turn.isCalledOff, [.synced, .nothing].contains(state) {
-            saveRecords.close(appName + "@")
+            saveRecords.close(appName + "@", isReplaced: isReplaced)
             save(saveRecords, to: Self.saveRecordsFile)
         }
         return state

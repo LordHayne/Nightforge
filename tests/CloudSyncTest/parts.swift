@@ -33,11 +33,11 @@ extension CloudSyncTest {
             next = record
             next.beforeRound(["a", "b"], made: 5, whole: whole)
             check(next.here.isEmpty && next.there.isEmpty && next.made == 5, "the same names in a folder made anew: nothing in common")
-            for (names, loaded, stays) in [(Set(["a", "b"]), nil, true), (["a"], nil, true), ([], nil, false), (["a", "b"], 4.0...6.0, false), (["a", "b"], 7.0...8.0, true)] {
+            for (names, loaded, stays) in [(Set(["a", "b"]), [], true), (["a"], [], true), ([], [], false), (["a", "b"], [4.0...6.0], false), (["a", "b"], [7.0...8.0], true), (["a", "b"], [4.0...6.0, 7.0...8.0], false), (["a", "b"], [2.0...4.0, 7.0...8.0], true)] {
                 next = record
                 next.open = true
                 next.beforeRound(names, made: 5, whole: whole, loaded: loaded.map { Date(timeIntervalSince1970: $0.lowerBound)...Date(timeIntervalSince1970: $0.upperBound) })
-                check(next.here["a"] == (stays ? "1" : nil) && next.made == 5, "made anew while a round is open, \(names.count) files, \(loaded == nil ? "no download" : "a download"): \(stays ? "the game did it" : "nothing in common")")
+                check(next.here["a"] == (stays ? "1" : nil) && next.made == 5, "made anew while a round is open, \(names.count) files, \(loaded.count) downloads: \(stays ? "the game did it" : "nothing in common")")
             }
         }
 
@@ -50,20 +50,35 @@ extension CloudSyncTest {
         records.belong(to: "Geralt")
         records.forgetSaves(in: URL(fileURLWithPath: "/games/Fox", isDirectory: true))
         check(records.games["1/saves"]?.here.isEmpty == true && records.games["2/saves"]?.here.isEmpty == false, "removed with its saves: that game begins anew, no other")
-        records.close("1/")
+        records.unsent = ["1": ["/games/Fox/Saves": ["a": "1"]]]
+        records.close("1/", isReplaced: true)
+        let lies = records.unsent
+        records.close("1/", isReplaced: false)
+        check(lies?["1"] != nil && records.unsent?["1"] == nil, "what an update took away stays noted")
         check(records.games["1/saves"]?.open == false && records.games["2/saves"]?.open == true, "a round that is with the store, for this game alone")
         records.downloadBegins("1")
         let begun = records.loading["1"]
         records.downloadBegins("1")
         records.downloadEnded("1")
         let game = URL(fileURLWithPath: "/games/Fox", isDirectory: true), time = records.loadedWith("1", game, game.appendingPathComponent("Saves"))
-        check(begun != nil && time?.lowerBound == begun && records.loadedWith("1", game, URL(fileURLWithPath: "/games/Foxes")) == nil && records.loadedWith("2", game, game) == nil,
+        check(begun != nil && time.map(\.lowerBound) == [begun] && records.loadedWith("1", game, URL(fileURLWithPath: "/games/Foxes")).isEmpty && records.loadedWith("2", game, game).isEmpty,
               "what came with a download, in the game's own folder alone")
-        records.downloadBegins("1")
-        check(records.loadedWith("1", game, game).map { $0.lowerBound == begun && $0.upperBound >= time!.upperBound } == true, "an update before the first start, cut off: from the download until now")
-        records.downloadEnded("1")
-        check(records.loadedWith("1", game, game)?.lowerBound == begun, "and once it is through")
-        check(records.starts("1") && !records.starts("1") && records.loadedWith("1", game, game) == nil, "until it is started")
+        // Updates before the first start: each by itself, as the game may be played past Nightforge between them. A clock that was set back changes nothing.
+        let ended = time[0].upperBound
+        for later in [100.0, 50, 200] {
+            records.downloadBegins("1", now: ended + later)
+            records.downloadEnded("1", now: ended + later + 5)
+        }
+        let all = records.loadedWith("1", game, game)
+        check(all.count == 4 && all.contains(begun!) && [102.0, 52, 202].allSatisfy { all.contains(ended + $0) } && [30.0, 60, 150].allSatisfy { !all.contains(ended + $0) }, "a download and three updates, and nothing between them: \(all)")
+        records.downloadBegins("1", now: ended + 300)
+        records.downloadBegins("1", now: ended + 400)
+        check(records.times("1", now: ended + 500).last == (ended + 300)...(ended + 500), "an update that was cut off: until now")
+        records.downloadEnded("1", now: ended + 600)
+        check(records.loadedWith("1", game, game).map(\.upperBound).last == ended + 600 && records.loaded["1"]?.lowerBound == ended + 300, "and once it is through")
+        check(records.starts("1") && !records.starts("1") && records.loadedWith("1", game, game).isEmpty, "until it is started")
+        let before = #"{"games": {}, "cloud": {}, "loading": {}, "loaded": {"1": [700000000, 700000100]}}"#
+        check((try? JSONDecoder().decode(CloudSaveRecords.self, from: Data(before.utf8)))?.times("1") == [Date(timeIntervalSinceReferenceDate: 700_000_000)...Date(timeIntervalSinceReferenceDate: 700_000_100)], "the notes from before there was more than one time are read")
         records.games["1/more saves@x"] = CloudSaveRecord(folder: "/games/Fox/Saves/More")
         records.games["1/elsewhere@x"] = CloudSaveRecord(folder: "/games/Foxes")
         records.games["1/more saves@y"] = CloudSaveRecord(folder: "/games/Fox/Save")
@@ -161,6 +176,10 @@ extension CloudSyncTest {
         mac.remove("b.sav")
         mac.write("c.sav", "came")
         check(SaveUndo.takeBack(folder, at: mac.undo, came: ["a.sav", "c.sav"]) && mac.saves == ["a.sav": "v1", "b.sav": "v1"] && !SaveUndo.isOpen(at: mac.undo), "and is taken back whole: \(mac.saves)")
+        // No room for the copy itself – here a save that isn't there any more: nothing of it stays, and nothing is to be taken back.
+        mac.remove("b.sav")
+        let cut = (try? SaveUndo.begin(before, in: folder, at: mac.undo)) == nil
+        check(cut && !SaveUndo.isOpen(at: mac.undo) && MadeUp.list(mac.undo.deletingLastPathComponent()).isEmpty, "half a copy doesn't stay: \(MadeUp.list(mac.undo.deletingLastPathComponent()).map(\.name))")
         check(SaveFolder.key("Sub/Pok\u{e9}mon.SAV") == SaveFolder.key("sub/Poke\u{301}mon.sav"), "one name however it is spelled")
     }
 
@@ -441,11 +460,17 @@ extension CloudSyncTest {
 
     // MARK: - Any order
 
+    /// Orders that lost a save once, by the steps there were then: a clock set back between two updates, a folder made anew.
+    static let onceWrong: [UInt64] = [1570, 2022, 2548, 3754, 8114]
+
     /// Rounds on two Macs and a PC in any order, with everything that goes wrong. Every save is a number, and it is known
     /// which one it came out of: whatever replaces a save has to have come out of it.
     static func anyOrder() async {
-        var lost: [String] = [], stuck: [String] = [], moves = 0, conflicts = 0
-        for seed in 0..<UInt64(ProcessInfo.processInfo.environment["ORDERS"] ?? "400")! {
+        var lost: [String] = [], stuck: [String] = [], moves = 0, conflicts = 0, cutOff = 0
+        let environment = ProcessInfo.processInfo.environment, trace = environment["TRACE"].flatMap(UInt64.init)
+        let once = trace == nil ? onceWrong : [], all = trace.map { [$0] } ?? Array(0..<UInt64(environment["ORDERS"] ?? "400")!)
+        // `more`: with a disk that is full while the cloud's saves are put in place, and a game played past Nightforge between two updates.
+        for (seed, more) in once.map({ ($0, false) }) + all.map({ ($0, environment["STEPS"] != "old") }) {
             var random = Numbers(seed)
             let world = MadeUp()
             world.now += Double(seed)
@@ -470,16 +495,21 @@ extension CloudSyncTest {
             // Nightforge went in this Mac's last sync. The next one goes well: twice in a row leaves two saves side by side, which is safe but no conflict.
             var mends = [false, false]
             // And at Epic it went just after the cloud's saves were put in place, before that was noted: played elsewhere next, that is a
-            // conflict until both are the same again (docs/TODO.md, "Grenzen").
+            // conflict until both are the same again (docs/TODO.md, "Grenzen"). So it is where the disk was full in the middle of that.
             var unnoted = [false, false]
+            // The folder was removed by hand while a round was open. Begun anew it is taken for the game's own work, and what it replaces in the cloud is in Backups.
+            var begunAnew = [false, false]
+            // Played past Nightforge from a file an update had put over a save: that is the player's now, and the one from before – or what was played on from it – is in Backups (docs/TODO.md, "Grenzen").
+            var past: Set<String> = []
+            func isPast(_ id: String, _ new: String) -> Bool { !past.isDisjoint(with: from[new]!.union([new])) && from.contains { ($0.key == id || $0.value.contains(id)) && (macs[0].hasInBackups($0.key) || macs[1].hasInBackups($0.key)) } }
             func cloud() -> [String: String] { epic ? world.epic().last?.files ?? [:] : world.gog() }
-            func judge(_ what: String, _ before: [String: String], _ after: [String: String], staysAway: Set<String> = []) {
-                for (name, id) in before where after[name] != id {
+            func judge(_ what: String, _ before: [String: String], _ after: [String: String], staysAway: Set<String> = [], isKept: (String) -> Bool = { _ in false }) {
+                for (name, id) in before where after[name] != id && !isKept(id) {
                     guard let new = after[name] else {
                         if !staysAway.contains(name) { lost.append("seed \(seed): \(what): \(name) \(id) is gone") }
                         continue
                     }
-                    if from[new]?.contains(id) != true { lost.append("seed \(seed): \(what): \(name) \(id) replaced by \(new), which didn't come out of it") }
+                    if from[new]?.contains(id) != true, !isPast(id, new) { lost.append("seed \(seed): \(what): \(name) \(id) replaced by \(new), which didn't come out of it") }
                 }
             }
             /// A conflict has a reason: each side has something that didn't come out of the other's.
@@ -495,7 +525,7 @@ extension CloudSyncTest {
             /// False when Nightforge went in the middle of it: no game starts then.
             @discardableResult
             func sync(_ index: Int, _ round: SaveRound) async -> Bool {
-                let mac = macs[index], there = cloud(), here = mac.saves, calm = mends[index]
+                let mac = macs[index], there = cloud(), here = mac.saves, calm = mends[index], isHalf = SaveUndo.isOpen(at: mac.undo)
                 if Int.random(in: 0..<12, using: &random) == 0 { world.lie(after: Int.random(in: 0..<3, using: &random), times: 1) }
                 if Int.random(in: 0..<4, using: &random) == 0 {
                     world.fail(["GET", "PUT"].randomElement(using: &random), after: Int.random(in: 0..<3, using: &random), how: ["500", "cut", epic ? "part" : "500"].randomElement(using: &random)!)
@@ -507,10 +537,14 @@ extension CloudSyncTest {
                     world.online = true
                 }
                 if !calm, Int.random(in: 0..<16, using: &random) == 0 { mac.keepsLeft = Int.random(in: 0..<5, using: &random) }  // Nightforge goes in the middle of it
+                if more, !calm {
+                    if Int.random(in: 0..<8, using: &random) == 0 { mac.fullAfter = Int.random(in: 0..<4, using: &random) }
+                    mac.isFull = Int.random(in: 0..<8, using: &random) == 0
+                }
                 let state = epic ? await mac.epic(round) : await mac.gog(round)
                 let gone = mac.gone
                 mends[index] = gone
-                mac.keepsLeft = nil
+                (mac.keepsLeft, mac.fullAfter, mac.isFull) = (nil, nil, false)
                 world.fail(nil, after: 0, how: "")
                 world.lie(after: 0, times: 0)
                 world.online = true
@@ -519,17 +553,40 @@ extension CloudSyncTest {
                     conflicts += 1
                     if !unnoted[index] { judgeConflict(here, there) }
                 }
-                if epic, gone, round == .start, mac.saves != here { unnoted[index] = true } else if state == .synced, !gone { unnoted[index] = false }
+                let isCut = SaveUndo.isOpen(at: mac.undo)
+                if isCut, !isHalf { cutOff += 1 }
+                if isCut || epic && gone && round == .start && mac.saves != here { unnoted[index] = true } else if state == .synced, !gone { unnoted[index] = false }
                 // Epic keeps every state: only the "id" that goes through all of them says whether one came out of the other.
-                judge("\(epic ? "Epic" : "GOG") cloud, Mac \(index)", epic ? there.filter { $0.key == "id" } : there, cloud())
-                judge("Mac \(index)", (epic ? here.filter { $0.key == "id" } : here).filter { !brought.contains($0.value) }, mac.saves)
+                judge("\(epic ? "Epic" : "GOG") cloud, Mac \(index)", epic ? there.filter { $0.key == "id" } : there, cloud(), isKept: { begunAnew[index] && mac.hasOfCloud($0) })
+                // Played on half a fetch: that round is in Backups, as the next line says.
+                judge("Mac \(index)", isHalf && round == .start ? [:] : (epic ? here.filter { $0.key == "id" } : here).filter { !brought.contains($0.value) }, mac.saves)
                 for (name, id) in here where mac.saves[name] != id && !mac.hasInBackups(id) { lost.append("seed \(seed): Mac \(index): \(name) \(id) was replaced and isn't in Backups") }
-                if ProcessInfo.processInfo.environment["TRACE"] == "\(seed)" { print("Mac \(index) \(round): \(state)\(gone ? ", gone" : ""); here \(here) → \(mac.saves); there \(there) → \(cloud()); \(mac.notes.last ?? "")") }
+                if trace != nil { print("Mac \(index) \(round): \(state)\(gone ? ", gone" : ""); here \(here) → \(mac.saves); there \(there) → \(cloud()); \(mac.notes.last ?? "")") }
                 return !gone
+            }
+            func play(_ index: Int) {
+                let mac = macs[index]
+                if epic {
+                    let id = next(mac.saves["id"])
+                    mac.write("id", id)
+                    mac.write("s\(Int.random(in: 0..<3, using: &random))", id)
+                } else {
+                    for _ in 0..<Int.random(in: 1..<3, using: &random) {
+                        let name = "s\(Int.random(in: 0..<4, using: &random))"
+                        if Int.random(in: 0..<5, using: &random) == 0, let id = mac.saves[name] {
+                            taken[index][name] = id
+                            mac.remove(name)
+                        } else {
+                            mac.write(name, next(mac.saves[name] ?? taken[index][name]))
+                        }
+                    }
+                }
             }
             for _ in 0..<14 {
                 world.pass(Double.random(in: 5..<5000, using: &random))
-                switch Int.random(in: 0..<11, using: &random) {
+                let step = Int.random(in: 0..<(more ? 13 : 11), using: &random)
+                defer { if trace != nil { print("Step \(step): Mac 0 \(macs[0].saves), Mac 1 \(macs[1].saves), cloud \(cloud())") } }
+                switch step {
                 case 0...1:  // played on the PC, which always has the cloud's saves first
                     if epic {
                         var files = cloud()
@@ -541,9 +598,22 @@ extension CloudSyncTest {
                         world.putGOG(name, next(cloud()[name]), at: world.now)
                     }
                 case 2:  // the game removed and loaded again
-                    let index = Int.random(in: 0..<2, using: &random)
-                    if Bool.random(using: &random) { macs[index].wipe() } else { macs[index].load(brings(), byHand: Bool.random(using: &random)) }
+                    let index = Int.random(in: 0..<2, using: &random), isOpen = macs[index].record.open
+                    if Bool.random(using: &random) {
+                        macs[index].wipe()
+                        if isOpen { begunAnew[index] = true }
+                    } else {
+                        macs[index].load(brings(), byHand: Bool.random(using: &random))
+                    }
                     taken[index] = [:]
+                case 11:  // two updates and no start, and the game was played between them, from the Finder
+                    let index = Int.random(in: 0..<2, using: &random), before = macs[index].saves
+                    macs[index].update([:])
+                    world.pass(600)
+                    play(index)
+                    past.formUnion(macs[index].saves.filter { before[$0.key] != $0.value && !from[$0.value]!.isDisjoint(with: brought) }.values)
+                    world.pass(600)
+                    macs[index].update(brings())
                 case 10:  // an update brings a file along
                     macs[Int.random(in: 0..<2, using: &random)].update(brings())
                 case 4:  // to another drive
@@ -558,21 +628,7 @@ extension CloudSyncTest {
                     let index = Int.random(in: 0..<2, using: &random), mac = macs[index]
                     guard await sync(index, .start) else { continue }
                     world.pass(Double.random(in: 5..<4000, using: &random))
-                    if epic {
-                        let id = next(mac.saves["id"])
-                        mac.write("id", id)
-                        mac.write("s\(Int.random(in: 0..<3, using: &random))", id)
-                    } else {
-                        for _ in 0..<Int.random(in: 1..<3, using: &random) {
-                            let name = "s\(Int.random(in: 0..<4, using: &random))"
-                            if Int.random(in: 0..<5, using: &random) == 0, let id = mac.saves[name] {
-                                taken[index][name] = id
-                                mac.remove(name)
-                            } else {
-                                mac.write(name, next(mac.saves[name] ?? taken[index][name]))
-                            }
-                        }
-                    }
+                    play(index)
                     if Int.random(in: 0..<6, using: &random) == 0 { mac.anew() }
                     if Int.random(in: 0..<5, using: &random) == 0 {  // an update comes before the round is up: the stores send it first, and that may fail
                         world.pass(60)
@@ -586,7 +642,7 @@ extension CloudSyncTest {
         }
         check(lost.isEmpty, "\(moves) syncs in any order, \(conflicts) of them a conflict: no save is replaced by one that didn't come out of it" + (lost.isEmpty ? "" : ": \(lost.count), \(lost.prefix(5))"))
         check(stuck.isEmpty, "and none is a conflict that isn't one" + (stuck.isEmpty ? "" : ": \(stuck.count), \(stuck.prefix(5))"))
-        check(conflicts > 0 && conflicts < moves / 2, "and most of them aren't a conflict: \(conflicts) of \(moves)")
+        check(conflicts > 0 && conflicts < moves / 2 && (cutOff > 0 || environment["STEPS"] == "old"), "and most of them aren't a conflict: \(conflicts) of \(moves); \(cutOff) times the disk was full in the middle")
     }
 
     struct Numbers: RandomNumberGenerator {

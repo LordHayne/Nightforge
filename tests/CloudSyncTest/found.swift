@@ -1009,6 +1009,33 @@ extension CloudSyncTest {
             }
         }
 
+        // The game had taken a save away itself, and the cloud has it still: begun anew, what replaces it comes only rounds later. The copy is due then.
+        do {
+            world.clear()
+            mac = Mac(world)
+            for name in ["a", "b"] { world.putGOG("saves/\(name).sav", "40 h of \(name)", at: world.now - day) }
+            await mac.gog(.start)
+            world.pass(120)
+            mac.remove("a.sav")
+            await mac.gog(.end)
+            await mac.gog(.start)
+            world.pass(120)
+            mac.wipe()
+            mac.write("c.sav", "10 min")
+            await mac.gog(.start)
+            let first = world.gog(), none = ofCloud()
+            world.pass(600)
+            mac.write("a.sav", "20 min")
+            let replaces = await mac.gog(.end), kept = ofCloud()
+            check(first == ["saves/a.sav": "40 h of a", "saves/b.sav": "40 h of b", "saves/c.sav": "10 min"] && none.isEmpty && replaces == .synced && world.gog()["saves/a.sav"] == "20 min" && kept.contains("40 h of a"),
+                  "GOG: begun anew, and the cloud's is replaced a round later: it is in Backups first: \(first), \(none), \(text(replaces)), \(world.gog()), \(kept)")
+            await mac.gog(.start)
+            world.pass(600)
+            mac.write("a.sav", "30 min")
+            let asked = mac.asked.count, once = await mac.gog(.end)
+            check(once == .synced && ofCloud() == kept && mac.asked.count - asked == 3, "GOG: and once: \(text(once)), \(ofCloud()), \(mac.asked.count - asked) calls")
+        }
+
         // Made anew with the same saves in it: nothing to send, and that settles it – the next round is one like any other.
         world.clear()
         mac = Mac(world)
@@ -1180,7 +1207,8 @@ final class Shop {
                 guard online.withLock({ $0 }) else { throw URLError(.notConnectedToInternet) }
                 if let status = status.withLock({ $0 }) { throw GOGFetchError.status(status) }
                 guard let place = place.withLock({ $0 }) else { return Data(#"{"content": {"Windows": {"cloudStorage": {"enabled": false, "locations": []}}}}"#.utf8) }
-                return Data(#"{"content": {"Windows": {"cloudStorage": {"enabled": true, "locations": [{"name": "saves", "location": "<?INSTALL?>/\#(place)"}]}}}}"#.utf8)
+                let storage = #"{"cloudStorage": {"enabled": true, "locations": [{"name": "saves", "location": "<?INSTALL?>/\#(place)"}]}}"#
+                return Data(#"{"content": {"Windows": \#(storage), "MacOS": \#(storage)}}"#.utf8)
             }
             probe = await gog.library().first { $0.gameID == .gog(id) }
         }
@@ -1209,6 +1237,24 @@ final class Shop {
             let entry = ["app_name": id, "install_path": game.path, "executable": "probe.exe", "version": "1", "save_path": Engine.realPath(other)]
             Self.json([id: entry], Legendary.configDir.appendingPathComponent("installed.json"))
         }
+        await open()
+    }
+    /// Another computer's save arrives at the store.
+    func elsewhere(_ text: String) {
+        let world = MadeUp(file), now = Date().timeIntervalSince1970 + 5
+        if epic { world.putEpic(["Saves/a.sav": text], at: now) } else { world.putGOG("saves/a.sav", text, at: now) }
+        world.save(to: file)
+    }
+    /// The disk was full while the cloud's save was put in place, and the one from before couldn't be put back.
+    func cutOff(_ text: String) {
+        let folder = epic ? game : game.appendingPathComponent("Saves"), key = CloudSaveRecords.key(epic ? id : id + "/saves", folder)
+        guard let before = SaveFolder.read(folder, filter: epic ? EpicSaves.filter(of: id) : SaveFilter()) else { return }
+        try? SaveUndo.begin(before, in: folder, at: CloudSaveRecords.undo(key, in: self.folder))
+        write(text, save)
+    }
+    /// GOG's Mac version in the same folder.
+    func becomesMac() async {
+        Self.encode([id: GOGInstall(id: id, path: game, platform: .mac, build: "1", language: "en-US", size: 1)], folder.appendingPathComponent("installed.json"))
         await open()
     }
     /// An update that brings `files`, after so many seconds.
@@ -1375,7 +1421,8 @@ extension CloudSyncTest {
                 shop.deaf(true)
                 let kept = await shop.update([:]), before = shop.isOpen, update = await shop.update(), silent = await shop.sync(round)
                 shop.deaf(false)
-                let end = await shop.sync(round), there = shop.there, open = shop.isOpen, start = await shop.sync(.start)
+                let end = await shop.sync(round), again = await shop.sync(round == .end ? .missed : .end), there = shop.there, open = shop.isOpen, start = await shop.sync(.start)
+                check(again == .conflict, "\(store): nor does the other one after .\(round): \(again)")
                 check(kept == .updated && before && update == .updated && shop.copies.contains("41 h"), "\(store): a round that can't go up holds no update up: \(kept), \(update), \(shop.copies)")
                 check(silent == .conflict && end == .conflict && !open && there == "40 h" && start == .synced && shop.here == "40 h",
                       "\(store): and .\(round) doesn't say that it went up: \(silent), \(end), \(there), \(shop.here)")
@@ -1438,7 +1485,9 @@ extension CloudSyncTest {
                     var count = 0
                     while !Task.isCancelled {
                         count += 1
-                        shop.write("42 h, \(count)", "Saves/a.sav")
+                        // Whole each time: caught while it is empty, it counts as one the game left behind when it crashed (docs/TODO.md).
+                        shop.write("42 h, \(count)", "next")
+                        rename(shop.game.appendingPathComponent("next").path, shop.game.appendingPathComponent("Saves/a.sav").path)
                         try? await Task.sleep(for: .seconds(0.05))
                     }
                 }
@@ -1469,6 +1518,42 @@ extension CloudSyncTest {
                 shop.line(0)
                 check(shop.isOpen, "\(store): the game was started while one went up")
             }
+            // Two updates, and the game was played between them, past Nightforge. The first one may bring a save along.
+            if let shop = await shop(9) {
+                await shop.sync(.start)
+                shop.play("41 h")
+                let end = await shop.sync(.end), one = await shop.update(["new.txt": "1"])
+                shop.write("45 h", "Saves/a.sav")
+                let two = await shop.update(["new.txt": "2"]), start = await shop.sync(.start), here = shop.here
+                await syncs.finish(within: 5)
+                check(end == .synced && [one, two] == [.updated, .updated] && here == "45 h" && [.synced, .syncing].contains(start) && shop.there == "45 h", "\(store): played between two updates: that is the player's: \(start), \(here), \(shop.there)")
+                shop.play("46 h")
+                await shop.sync(.end)
+                _ = await shop.update()
+                _ = await shop.update(["new.txt": "3"])
+                let next = await shop.sync(.start)
+                check(next == .synced && shop.here == "46 h" && shop.there == "46 h", "\(store): what the first of two brought still isn't: \(next), \(shop.here), \(shop.there)")
+            }
+            // The disk was full in the middle of a fetch, and the game played on what was there: that goes to Backups before the old one is put back.
+            if let shop = await shop(10) {
+                await shop.sync(.start)
+                shop.play("41 h")
+                await shop.sync(.end)
+                shop.elsewhere("50 h, elsewhere")
+                shop.cutOff("50 h, elsewhere")
+                shop.play("42 h")
+                shop.free.withLock { $0 = 90 << 20 }
+                let full = await shop.sync(.start), stays = shop.here
+                shop.free.withLock { $0 = 900 << 20 }
+                shop.online.withLock { $0 = false }
+                shop.deaf(true)
+                let silent = await shop.sync(.start), back = shop.here, copied = shop.copies
+                shop.online.withLock { $0 = true }
+                shop.deaf(false)
+                let start = await shop.sync(.start)
+                check(full == .failed && stays == "42 h", "\(store): played on half a fetch, and no room for a copy of that: it stays: \(full), \(stays)")
+                check(silent == .failed && back == "41 h" && copied.contains("42 h") && start == .synced && shop.here == "50 h, elsewhere", "\(store): with room it is in Backups first, also without a network: \(silent), \(back), \(copied), then \(start), \(shop.here)")
+            }
             // The save folder is a link, or behind one.
             if let shop = await Shop(epic ? "Dorn8" : "98", epic: epic, noted: false, saves: "{InstallDir}\\Data") {
                 await shop.link(to: Engine.supportDir.appendingPathComponent("Elsewhere \(store)", isDirectory: true))
@@ -1495,6 +1580,18 @@ extension CloudSyncTest {
             shop.deaf(true)
             let update = await shop.update(["Save/a.sav": "as it comes"])
             check(update == .updated && shop.read("Save/a.sav") == "as it comes" && shop.copies.contains("41 h") && shop.copies.contains("the old folder"), "GOG: another folder than noted: \(update), \(shop.copies)")
+        }
+        // The Windows version's saves are noted, and the Mac version is in its folder now, with saves elsewhere in it. Nobody has synced since,
+        // and no round is open that would before the update.
+        if let shop = await Shop("993", epic: false) {
+            await shop.sync(.start)
+            shop.play("the Windows version's")
+            await shop.sync(.end)
+            shop.place.withLock { $0 = "Save" }
+            await shop.becomesMac()
+            shop.write("41 h", "Save/a.sav")
+            let update = await shop.update(["Save/a.sav": "as it comes"])
+            check(update == .updated && shop.read("Save/a.sav") == "as it comes" && shop.copies.contains("41 h") && shop.copies.contains("the Windows version's"), "GOG: the other version in the same folder: \(update), \(shop.copies)")
         }
         // GOG turns the question down, or doesn't answer it.
         for (id, noted) in [("991", true), ("992", false)] {

@@ -208,12 +208,18 @@ enum CloudSaveBackup {
         let isCloud: Bool
     }
 
+    /// One at a time: two at once – before an update, and for the sync it waits for no more – would clear away each other's half copy.
+    private static let alone = NSLock()
+
     /// Copies the saves in `sources` to a new folder in `backups` and takes away this game's backups that are `outdated`.
-    /// Changes nothing in a save folder and never throws: whatever comes of it, the sync goes on as before.
+    /// Changes nothing in a save folder and never throws: whatever comes of it, the sync goes on as before. Never on the main
+    /// thread, which would wait for another one's copy.
     static func run(_ sources: [Source], game: String, store: String, backups: URL, now: Date = Date(),
                     largest: Int64 = CloudSaveBackup.largest, most: Int = mostFiles, reserve: Int64 = CloudSaveBackup.reserve,
                     home: URL = FileManager.default.homeDirectoryForCurrentUser,
                     free: (URL) -> Int64 = { ExternalDrive.free(at: $0) }) -> Outcome {
+        alone.lock()
+        defer { alone.unlock() }
         let fm = FileManager.default
         // Each save folder under a name of its own in the backup.
         var parts: [Part] = []
