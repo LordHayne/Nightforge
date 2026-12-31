@@ -328,9 +328,10 @@ enum Legendary {
                              environment: (object["environment"] as? [String: String]) ?? [:])
     }
 
-    /// "/Users/a/b" → "Z:\Users\a\b": Wine shows the Mac's own files on Z:.
+    /// "/Users/a/b" → "Z:\Users\a\b": Wine shows the Mac's own files on Z:. An umlaut is one character there, not the Mac's
+    /// two: an older game, told its folder in Windows' old letters, gets "fu¨r" of the two and finds none of its files.
     static func windowsPath(_ macPath: String) -> String {
-        "Z:" + macPath.replacingOccurrences(of: "/", with: "\\")
+        "Z:" + macPath.precomposedStringWithCanonicalMapping.replacingOccurrences(of: "/", with: "\\")
     }
 }
 

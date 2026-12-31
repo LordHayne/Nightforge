@@ -135,6 +135,9 @@ struct D3DMetalPaceTest {
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil
               && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
               "a game with a cheat protection: neither permit nor marker, so no hook and no line")
+        // A folder with an umlaut, as a URL's path has it: in the permit as Wine has it. Bytes, since Swift calls both the same.
+        let umlaut = D3DMetalPace.permit(limit: 60, gameFolder: "Z:\\Volumes\\Spiele fu\u{308}r uns\\Test", handsOff: false, d3dMetal: true)
+        check(umlaut.map { Array($0.utf8) } == Array("60\nZ:\\Volumes\\Spiele f\u{FC}r uns\\Test\n".utf8), "an umlaut in the game's folder is one character, as in Windows")
         // What the library may do in the game's window: a 10-bit picture as macOS shows it Direct for every game, unless the
         // hidden switch says no; never anything with an anti-cheat.
         let own = TestDefaults.suite("play-permit")

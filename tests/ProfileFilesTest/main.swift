@@ -631,6 +631,21 @@ struct ProfileFilesTest {
         saved()
         check(!run(failing), "until it went in")
 
+        // Letters beyond ASCII: the file regedit reads them from, the name as Wine looks it up – and what a Nightforge before
+        // noted for them, written under a wrong name, doesn't count.
+        let umlaut = Section(key: "\u{DC}ber.exe", text: Engine.appDefaults("U\u{308}ber.exe", dllOverrides: ["d3d11": "n"], windowsVersion: "win7"))
+        let file = Engine.registryFile(umlaut.text)
+        check(file.starts(with: [0xFF, 0xFE]) && String(data: file, encoding: .utf16)
+              == "Windows Registry Editor Version 5.00\n\n" + umlaut.text + "\n", "a program's name with an umlaut: a file in UTF-16")
+        check(umlaut.text.unicodeScalars.contains("\u{DC}") && !umlaut.text.unicodeScalars.contains("\u{308}"), "\u{DC} is one character in it")
+        check(Engine.registryFile("[X]") == Data("REGEDIT4\n\n[X]\n".utf8), "without one, the file as before")
+        check(run([umlaut]), "it goes in")
+        saved()
+        check(!run([umlaut]), "and is noted")
+        let noted = (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: record))) ?? [:]
+        let old = SHA256.hash(data: Data(umlaut.text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+        check(noted[umlaut.key] != nil && noted[umlaut.key] != old, "not as a Nightforge before noted it, so it goes in once more")
+
         try? "not json".write(to: record, atomically: true, encoding: .utf8)
         saved()
         check(run(failing), "a damaged record counts as none")

@@ -323,6 +323,16 @@ enum SteamLibraries {
         }
     }
 
+    /// The Windows Steam's list with "ü" as one character, before that Steam starts: up to 0.4.0 Nightforge wrote a drive's name
+    /// with the two of the Mac's paths, and an older game there found none of its files (`Legendary.windowsPath`).
+    static func spellOut(steamRoot: URL) {
+        for file in files(steamRoot: steamRoot) {
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            let spelled = text.precomposedStringWithCanonicalMapping
+            if Array(spelled.utf8) != Array(text.utf8) { try? Data(spelled.utf8).write(to: file, options: .atomic) }
+        }
+    }
+
     /// Notes a game in the library it's in now (`folder`) and takes it out of every other one, so a
     /// library on an unplugged drive still says which games are on it (LibraryScanner.missingDrives).
     /// A list without that library stays as it is – Steam notes the game itself when it starts.

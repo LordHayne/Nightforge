@@ -44,6 +44,17 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
       (`FramePacing.rates`, `SlowPlay.crawled`; Prüfung in `tests/D3DMetalPaceTest`).
 - [x] **Über 8 MB begann das Protokoll mitten unter einem laufenden Steam neu** (31.12., Palworld im Nachttest). Seine Spiele schrieben im alten weiter: Bis Steam neu startete, sah Nightforge weder ihre Bildrate noch einen Absturz.
       Jetzt erst, wenn kein Programm mehr hineinschreibt (`GameLog.handleForSteam`, `tests/EngineLayoutTest`).
+- [x] **Umlaute in Ordner- und Laufwerksnamen** (31.12.). Der Mac schreibt „ü“ in Pfaden oft als zwei Zeichen, Windows als eines; auch é, が und Koreanisch. Alles mit echtem Wine und einem
+      eigenen Windows-Programm in „Spiele für uns/Überraschung“ belegt, ohne Spiel:
+      - Die Erlaubnis für ein Spiel galt dort nicht: keine Bildbegrenzung, kein Schutz vor den Abstürzen auf D3DMetal, kein Aufwachen nach der Pause. Sie gilt jetzt in jeder Schreibweise, auch
+        wenn ein Pfad beide enthält (`wrapper/d3dmetal-pace-rules.c`).
+      - Aus dem Dock gestartet, las Nightforge in der Prozessliste „M-CM-<“ statt „ü“. Mac-Spiele auf so einem Laufwerk galten als nicht gestartet, Windows-Spiele nur dank ihres Arbeitsordners
+        als laufend (`ProcessList`, dazu die beiden Skripte).
+      - Einstellungen je Programm (Grafikweg, DLLs, Windows-Version) landeten bei „Überraschung.exe“ unter einem falschen Namen (`Engine.registryFile`).
+      - Eine Steam-Bibliothek, die Nightforge auf einem Laufwerk mit Umlaut angelegt hat: Ältere Spiele fanden ihre eigenen Dateien nicht. Vorhandene Einträge berichtigt Nightforge vor dem
+        nächsten Start von Steam (`Legendary.windowsPath`, `SteamLibraries.spellOut`).
+      - Der Problembericht nannte den Rest eines Laufwerksnamens mit Umlaut („…rgens Platte“) (`GameLog.spelledOut`).
+- [ ] (später) Die Auflösung von Unity-Spielen, deren Firma oder Titel einen Umlaut hat (Röki), stellt Nightforge weiter nicht ein (`GameResolution.unityKey`). Seit `Engine.registryFile` ginge es.
 - [ ] (ansehen) **Spiele mit Cheat-Schutz** laufen unter dem Overlay weiter, sie werden nicht mehr angehalten.
 - [ ] (ansehen) **Shader, die kein Spiel mehr braucht**, gehen von selbst: eine alte D3DMetal-Fassung eine Woche nach dem letzten Gebrauch, die Shader eines entfernten Spiels einen Tag, nachdem
       es fehlte. Im Zweifel bleibt alles. `tests/ShaderTidyProbe` zeigt vorher, was gehen würde. „Shader leeren“ vergisst nicht mehr, dass ein Spiel schon gespielt wurde.

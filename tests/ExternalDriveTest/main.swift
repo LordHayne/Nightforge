@@ -294,6 +294,16 @@ struct ExternalDriveTest {
             check(list?["0"]?["contentid"]?.string == "8773078355922679615" && list?["0"]?["apps"]?["550"]?.string == "3000",
                   "\(file): Steam's own library is left as it was")
         }
+        // A drive with an umlaut that an older Nightforge added, "ü" in two characters: one before Steam starts, the rest untouched.
+        let listFile = fixture.steamRoot.appendingPathComponent("config/libraryfolders.vdf"), before = (try? Data(contentsOf: listFile)) ?? Data()
+        let known = String(decoding: before, as: UTF8.self)
+        SteamLibraries.spellOut(steamRoot: fixture.steamRoot)
+        check((try? Data(contentsOf: listFile)) == before, "a list without one stays as it is, byte for byte")
+        try? Data(known.replacingOccurrences(of: "Nightforge Games", with: "U\u{308}berspiel").utf8).write(to: listFile)
+        SteamLibraries.spellOut(steamRoot: fixture.steamRoot)
+        check(known.contains("Nightforge Games") && (try? Data(contentsOf: listFile)) == Data(known.replacingOccurrences(of: "Nightforge Games", with: "\u{DC}berspiel").utf8),
+              "an umlaut in a library's path becomes one character")
+        try? before.write(to: listFile)
         do { try ensure() } catch { check(false, "added twice: \(error)") }
         let twice = VDF.nodes((try? String(contentsOf: fixture.steamRoot.appendingPathComponent("config/libraryfolders.vdf"), encoding: .utf8)) ?? "")
         check(twice?.first?.children.count == 2, "a library already there isn't added again")
@@ -342,6 +352,12 @@ struct ExternalDriveTest {
         let drive = URL(fileURLWithPath: "/Volumes/Spiele test", isDirectory: true)
         check(DriveLibrary.windowsPath(of: DriveLibrary.windowsSteam(on: drive)) == #"Z:\Volumes\Spiele test\Nightforge Games"#,
               "Windows Steam's path: through Z:, no drive letter")
+        // Bytes, since Swift calls both the same.
+        let umlaut = URL(fileURLWithPath: "/Volumes/U\u{308}berspiel", isDirectory: true)
+        check(Array(DriveLibrary.windowsPath(of: DriveLibrary.windowsSteam(on: umlaut)).utf8) == Array("Z:\\Volumes\\\u{DC}berspiel\\Nightforge Games".utf8),
+              "an umlaut in the drive's name is one character to Steam and its games, as Windows has it")
+        let own = Engine.prefix.appendingPathComponent("drive_c/GOG Games/U\u{308}berraschung", isDirectory: true)
+        check(Array(Engine.windowsPath(of: own).utf8) == Array("C:\\GOG Games\\\u{DC}berraschung".utf8), "… and in a game's folder on C:, too")
         check(DriveLibrary.macSteam(on: drive).path == "/Volumes/Spiele test/Nightforge Games/Steam for Mac", "Steam for Mac's library")
         check(DriveLibrary.epic(on: drive).path == "/Volumes/Spiele test/Nightforge Games/Epic Games", "Epic's folder")
         check(LibraryScanner.macPath(forWindowsPath: #"Z:\Volumes\Spiele test\Nightforge Games"#, in: bottle)?.path

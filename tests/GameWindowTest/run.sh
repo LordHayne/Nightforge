@@ -12,7 +12,7 @@ trap 'rm -rf "$WORK"' EXIT
 failed=0
 same() { if [ "$2" = "$3" ]; then echo "✓ $1"; else echo "✗ $1: expected \"$3\", got \"$2\""; failed=1; fi; }
 
-clang -O2 -Wall -Wextra -Werror -framework CoreGraphics -I wrapper -o "$WORK/rules" tests/GameWindowTest/rules.c \
+clang -O2 -Wall -Wextra -Werror -framework CoreGraphics -framework CoreFoundation -I wrapper -o "$WORK/rules" tests/GameWindowTest/rules.c \
   wrapper/one-screen.c wrapper/play-permit.c wrapper/d3dmetal-pace-rules.c wrapper/frame-times.c
 same "the spread of the frames' times" "$("$WORK/rules" frames)" "0 1000 17 33 250 326"
 same "Wine's and Steam's own programs make the list of screens, games don't" "$("$WORK/rules" \

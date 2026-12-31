@@ -49,7 +49,9 @@ enum D3DMetalPace {
         guard !handsOff, d3dMetal, (0...1000).contains(limit), gameFolder.count >= 4,
               gameFolder.dropFirst().first == ":" else { return nil }
         let folder = gameFolder.hasSuffix("\\") ? String(gameFolder.dropLast()) : gameFolder
-        return "\(limit)\n\(folder)\n"
+        // "ü" as one character, as Windows has it; a URL's path has it as two, "u" and the dots. The library takes either, or
+        // both in one path (wrapper/d3dmetal-pace-rules.c): by bytes, a game in such a folder got no permit (31.12.2026).
+        return "\(limit)\n\(folder.precomposedStringWithCanonicalMapping)\n"
     }
 
     /// Takes the permit away – this file only. Not from a test program with the player's real home (TestGuard).

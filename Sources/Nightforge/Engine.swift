@@ -630,7 +630,7 @@ enum Engine {
         let drive = prefix.appendingPathComponent("drive_c", isDirectory: true).standardizedFileURL.path + "/"
         let path = url.standardizedFileURL.path
         if path.hasPrefix(drive) {
-            return "C:\\" + path.dropFirst(drive.count).replacingOccurrences(of: "/", with: "\\")
+            return "C:\\" + String(path.dropFirst(drive.count)).precomposedStringWithCanonicalMapping.replacingOccurrences(of: "/", with: "\\")
         }
         return Legendary.windowsPath(path)
     }
@@ -1352,7 +1352,7 @@ enum Engine {
                                   restart: Bool, gameAtQuit: Bool, macGames: [String]) -> [String] {
         [script, wine ?? "", prefix, macLibrary, macSteam ? "1" : "0", app, String(quitting), msync ? "1" : "0",
          String(Int(lastGame?.timeIntervalSince1970 ?? 0)), sandbox?.helper ?? "", sandbox?.profile ?? "",
-         restart ? "1" : "0", gameAtQuit ? "1" : "0", macGames.joined(separator: "\n")]
+         restart ? "1" : "0", gameAtQuit ? "1" : "0", macGames.flatMap(ProcessList.spellings).joined(separator: "\n")]
     }
 
     /// The script scheduleSteamShutdown runs: $1 wine, $2 prefix, $3 Steam for Mac's steamapps,
@@ -1436,7 +1436,8 @@ enum Engine {
         PS_OUT=""
         read_processes() {
           # Blank is no answer either: a list of nothing but spaces holds no process (a real one always lists this script).
-          if PS_OUT="$(ps "$@" 2>/dev/null)" && [ -n "$(printf '%s' "$PS_OUT" | tr -d '[:space:]')" ]; then UNKNOWN_SINCE=""; return 0; fi
+          # LC_CTYPE: names as they are, not "M-CM-<" for "ü".
+          if PS_OUT="$(LC_ALL= LC_CTYPE=UTF-8 ps "$@" 2>/dev/null)" && [ -n "$(printf '%s' "$PS_OUT" | tr -d '[:space:]')" ]; then UNKNOWN_SINCE=""; return 0; fi
           [ -n "$UNKNOWN_SINCE" ] || UNKNOWN_SINCE="$(date +%s)"
           return 1
         }
@@ -2576,9 +2577,9 @@ enum Engine {
     }
 
     /// One program's AppDefaults as regedit takes them: its DLL overrides written afresh, none left from
-    /// before, and its Windows version ("-" takes one away).
+    /// before, and its Windows version ("-" takes one away). An umlaut in the name is one character, as Wine looks it up.
     static func appDefaults(_ exe: String, dllOverrides overrides: [String: String], windowsVersion: String?) -> String {
-        let app = "HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\\(exe)"
+        let app = "HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\\(exe.precomposedStringWithCanonicalMapping)"
         var section = "[-\(app)\\DllOverrides]"
         if !overrides.isEmpty {
             section += "\n[\(app)\\DllOverrides]\n" + overrides.sorted { $0.key < $1.key }
@@ -2774,6 +2775,13 @@ enum Engine {
         return found
     }
 
+    /// The .reg file for `body`. Wine's regedit reads REGEDIT4 in Windows' old letters, and the settings of "Überraschung.exe"
+    /// came to lie under "Ãœberraschung.exe" (31.12.2026): with letters beyond ASCII it's the newer kind, in UTF-16.
+    static func registryFile(_ body: String) -> Data {
+        guard !body.utf8.allSatisfy({ $0 < 0x80 }) else { return Data(("REGEDIT4\n\n" + body + "\n").utf8) }
+        return Data([0xFF, 0xFE]) + (("Windows Registry Editor Version 5.00\n\n" + body + "\n").data(using: .utf16LittleEndian) ?? Data())
+    }
+
     /// Imports registry settings into the prefix and waits only for regedit itself (not for the
     /// wineserver, which keeps running as long as Steam does). Detached like every Wine command: the
     /// first one of a session starts the wineserver and Wine's services, which Steam then joins.
@@ -2782,7 +2790,7 @@ enum Engine {
         let temp = prefix.appendingPathComponent("drive_c/windows/temp", isDirectory: true)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         let file = temp.appendingPathComponent("nightforge-\(UUID().uuidString).reg")
-        guard (try? ("REGEDIT4\n\n" + body + "\n").write(to: file, atomically: true, encoding: .utf8)) != nil else { return false }
+        guard (try? registryFile(body).write(to: file, options: .atomic)) != nil else { return false }
         defer { try? FileManager.default.removeItem(at: file) }
 
         // In the sandbox like every Wine start: the first of a session starts its wineserver.
@@ -3938,6 +3946,7 @@ enum Engine {
         if fresh {
             SteamGuideButton.turnOff(steamRoot: steamRoot)
             SteamProgram.apply(steamRoot: steamRoot)
+            SteamLibraries.spellOut(steamRoot: steamRoot)
             SteamResumes.applyBeforeStart(mac: false)  // "Continue Download"
             SteamUpdateWishes.applyBeforeStart(steamRoot: steamRoot, bottle: bottle)  // "Update" on a game's button
             SteamAutoUpdate.applyBeforeStart(steamRoot: steamRoot, bottle: bottle, steamRunning: false)  // with the switch on

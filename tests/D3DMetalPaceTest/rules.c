@@ -178,6 +178,28 @@ int main(int argc, char **argv) {
     check(nightforge_pace_limit("1", "60\nC:\\\n", "C:\\anything.exe") == 0, "a whole drive as the folder: nothing");
     check(nightforge_pace_limit("1", "60\nGames\n", "Games\\x.exe") == 0, "a folder without a drive: nothing");
     check(nightforge_pace_limit("1", "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "limit 0: no frame limit");
+    // "ü" as one character (Windows, Valve) and as two (the Mac), in the drive's name and in the game's.
+#define ONE_DRIVE "Spiele f\u00fcr uns"
+#define TWO_DRIVE "Spiele fu\u0308r uns"
+#define ONE_GAME "\u00dcberraschung"
+#define TWO_GAME "U\u0308berraschung"
+    const char *permits[] = {"60\nZ:\\Volumes\\" ONE_DRIVE "\\" ONE_GAME "\n", "60\nZ:\\Volumes\\" TWO_DRIVE "\\" TWO_GAME "\n",
+                             "60\nZ:\\Volumes\\" TWO_DRIVE "\\" ONE_GAME "\n"};
+    const char *programs[] = {"Z:\\Volumes\\" ONE_DRIVE "\\" ONE_GAME "\\x.exe", "Z:\\Volumes\\" TWO_DRIVE "\\" TWO_GAME "\\x.exe",
+                              "Z:\\Volumes\\" TWO_DRIVE "\\" ONE_GAME "\\x.exe", "z:/volumes/" TWO_DRIVE "/\u00fcBERRASCHUNG/x.exe"};
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 4; j++) {
+            if (nightforge_pace_limit("1", permits[i], programs[j]) == 60) continue;
+            printf("permit %d, program %d: ", i, j);
+            check(0, "an umlaut in the folder's name, however it is written, is the same folder");
+        }
+    }
+    check(nightforge_pace_limit("1", "60\nZ:\\Games\\Fu\n", "Z:\\Games\\Fu\u0308\\x.exe") == 0
+          && nightforge_pace_limit("1", "60\nZ:\\Games\\F\u00fc\n", "Z:\\Games\\Fu\\x.exe") == 0
+          && nightforge_pace_limit("1", "60\nZ:\\Games\\F\u00fc\n", "Z:\\Games\\Fu\u0308 2\\x.exe") == 0
+          && nightforge_pace_limit("1", "60\nZ:\\Games\\F\u00fc\n", "Z:\\Games\\F\u00fc") == 0
+          && nightforge_pace_limit("1", "60\nZ:\\Games\\F\xfc\n", "Z:\\Games\\F\xfc\\x.exe") == 0,
+          "another letter, a longer name, the folder itself, bytes that are no text: nothing");
     check(nightforge_pace_permitted("1", "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "… but the library is let in");
     check(nightforge_pace_permitted("1", permit, game) == 60, "a permit with a limit lets it in as well");
     check(nightforge_pace_permitted(NULL, "0\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == -1
