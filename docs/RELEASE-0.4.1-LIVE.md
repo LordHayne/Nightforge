@@ -16,6 +16,9 @@ Voraussetzung: Testbau von `claude/release-041` eingespielt, Netzteil und Laufwe
 6. **Shader aufräumen:** vorher `bash tests/ShaderTidyProbe/run.sh`, das zeigt nur an. Danach darf genau das fehlen, was dort stand.
 7. **„My Mac Desktop“** ist nach dem ersten Start von Steam aus der Windows-Umgebung verschwunden, der Schreibtisch des Macs ist unverändert.
 
+**Nacht zum 31.12. (Stand 5b2cbab9):** 2. bestanden, Wukong Benchmark und Palworld (statt Sandrock, dessen Stände in der Cloud liegen) je zehn von zehn. 1. mit Steam und Epic (Deliver Us Mars) gut, GOG nicht gelaufen. 4. wie erwartet. 5. Palworld startet
+mit leerem Cache in 27 s, den Satz nach einer Minute gab es also nicht zu sehen. 7. bestanden. 6. fehlt. Gefunden und behoben: mehrere Pausen in einer Minute zählten als langsames Spiel, und das Protokoll begann unter einem laufenden Steam neu.
+
 ## B. Mit Thomas (etwa 20 Minuten)
 
 1. **Pause mit dem Controller (5 min):** in einem laufenden Spiel das Menü zehnmal öffnen und schließen, auch zweimal schnell. Bild, Ton und Controller sind jedes Mal sofort wieder da.
