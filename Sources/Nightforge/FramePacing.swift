@@ -224,8 +224,8 @@ enum FramePacing {
 
     /// The program that runs on after a pause, where a line says so (wrapper/after-pause.c); nil for any other line.
     static func ranOn(_ line: Substring) -> String? {
-        guard line.contains("] Runs on after a pause: "), line.last == ")", let open = line.lastIndex(of: "(") else { return nil }
-        return baseName(String(line[line.index(after: open)...].dropLast()))
+        guard line.contains("] Runs on after a pause: "), line.last == ")", let open = line.range(of: " threads woken (") else { return nil }
+        return baseName(String(line[open.upperBound...].dropLast()))  // brackets of its own, too: "Game (x64).exe"
     }
 
     private static func baseName(_ program: String) -> String {

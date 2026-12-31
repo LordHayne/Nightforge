@@ -137,6 +137,10 @@ struct D3DMetalPaceTest {
         let watching = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
         check(watching.firstRange(of: "if reading.source.onBattery, !power.onBattery").map { watching[$0.upperBound...].prefix(200).contains("GameLog.note(SlowPlay.heldNote)") } == true,
               "the plug pulled while a game runs is noted")
+        check(play(.steam(999_999_932), .d3dmetal, lines([(60, 300)]) + "The Mac holds back from here on (hot, or Low Power Mode): slow play isn't counted any more\n" + lines([(30, 1200)])) == 60,
+              "0.4.0's own words for it, in the session read after the update")
+        check(FramePacing.logged(in: minute(55, slowest: 5000, pauses: 2, of: "Game (x64).exe").replacingOccurrences(of: "] Game:", with: "] Game (x64):"), programs: ["Game (x64).exe"]).map(\.pauses) == [2],
+              "a program with brackets in its name")
         // A short look, and a game without lines: with an anti-cheat the library isn't in (D3DMetalPace), so nothing is ever learned.
         check(play(loading, .d3dmetal, lines([(30, 170)])) == 60, "under three full minutes: nothing learned")
         let handsOff = GameID.steam(999_999_924)
