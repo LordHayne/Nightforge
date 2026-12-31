@@ -1352,7 +1352,7 @@ enum Engine {
                                   restart: Bool, gameAtQuit: Bool, macGames: [String]) -> [String] {
         [script, wine ?? "", prefix, macLibrary, macSteam ? "1" : "0", app, String(quitting), msync ? "1" : "0",
          String(Int(lastGame?.timeIntervalSince1970 ?? 0)), sandbox?.helper ?? "", sandbox?.profile ?? "",
-         restart ? "1" : "0", gameAtQuit ? "1" : "0", macGames.joined(separator: "\n")]
+         restart ? "1" : "0", gameAtQuit ? "1" : "0", macGames.flatMap(ProcessList.spellings).joined(separator: "\n")]
     }
 
     /// The script scheduleSteamShutdown runs: $1 wine, $2 prefix, $3 Steam for Mac's steamapps,
@@ -1436,7 +1436,8 @@ enum Engine {
         PS_OUT=""
         read_processes() {
           # Blank is no answer either: a list of nothing but spaces holds no process (a real one always lists this script).
-          if PS_OUT="$(ps "$@" 2>/dev/null)" && [ -n "$(printf '%s' "$PS_OUT" | tr -d '[:space:]')" ]; then UNKNOWN_SINCE=""; return 0; fi
+          # LC_CTYPE: names as they are, not "M-CM-<" for "ü".
+          if PS_OUT="$(LC_ALL= LC_CTYPE=UTF-8 ps "$@" 2>/dev/null)" && [ -n "$(printf '%s' "$PS_OUT" | tr -d '[:space:]')" ]; then UNKNOWN_SINCE=""; return 0; fi
           [ -n "$UNKNOWN_SINCE" ] || UNKNOWN_SINCE="$(date +%s)"
           return 1
         }

@@ -21,6 +21,8 @@ enum SteamPriority {
     struct Plan: Equatable {
         let pattern: String
         let helpers: [String]
+        /// `pattern` for the script: a line for each way to write it.
+        var lines: String { ProcessList.spellings(pattern).joined(separator: "\n") }
     }
 
     /// The decision, free of processes. `viaSteam`: Steam started the game (as always before; its browsers are
@@ -62,7 +64,7 @@ enum SteamPriority {
         guard (try? text.write(to: script, atomically: true, encoding: .utf8)) != nil else { return }
         let process = DetachedProcess()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [script.path, Engine.supportDir.appendingPathComponent("steam-priority.pid").path, plan.pattern] + plan.helpers
+        process.arguments = [script.path, Engine.supportDir.appendingPathComponent("steam-priority.pid").path, plan.lines] + plan.helpers
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -73,7 +75,10 @@ enum SteamPriority {
         #!/bin/bash
         # Written by Nightforge when a game starts: while it runs, Steam's browser processes wait on
         # the efficiency cores. Ends with the game and puts them back.
+        # GAME: a line for each way to write it (ProcessList.spellings); grep -F takes any of them.
         PIDFILE="$1"; GAME="$2"; shift 2
+        # Names as they are, not "M-CM-<" for "ü".
+        list() { LC_ALL= LC_CTYPE=UTF-8 ps -axo pid=,pri=,command=; }
         HELPERS=(); for helper in "$@"; do HELPERS+=(-e "$helper"); done
         # One at a time: this game takes over from one that has just ended. Only if that PID still is
         # this script: after a restart or a crash it can belong to anything.
@@ -89,11 +94,11 @@ enum SteamPriority {
           case "$GAME" in /*) return 1;; esac
           local pids
           pids="$(printf '%s\n' "$1" | grep -iF .exe | grep -viF -e 'c:\windows\' -e '\steam\' -e steamwebhelper | awk '{ print $1 }' | paste -sd, -)"
-          [ -n "$pids" ] && lsof -a -d cwd -Fn -p "$pids" 2>/dev/null | sed -n 's|^n\(.*\)$|\1/|p' | grep -qiF -- "${GAME//\\//}"
+          [ -n "$pids" ] && LC_ALL= LC_CTYPE=UTF-8 lsof -a -d cwd -Fn -p "$pids" 2>/dev/null | sed -n 's|^n\(.*\)$|\1/|p' | grep -qiF -- "${GAME//\\//}"
         }
         absent=0
         while [ $absent -lt 2 ]; do      # a launcher handing over to the game leaves a short gap
-          list="$(ps -axo pid=,pri=,command=)"
+          list="$(list)"
           # Not this script, whose own command line names the game's folder too; not legendary or gogdl,
           # which carry a game's folder in an update or a download and are no game.
           if printf '%s\n' "$list" | grep -iF -- "$GAME" | grep -viqF -e crashhandler -e "$0" -e '/legendary ' -e '/gogdl ' || from_folder "$list"; then
@@ -105,7 +110,7 @@ enum SteamPriority {
           fi
           sleep 10
         done
-        helpers "$(ps -axo pid=,pri=,command=)" | awk '{ print $1 }' | while read -r pid; do taskpolicy -B -p "$pid" 2>/dev/null; done
+        helpers "$(list)" | awk '{ print $1 }' | while read -r pid; do taskpolicy -B -p "$pid" 2>/dev/null; done
         [ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$PIDFILE"
         """#
 }
