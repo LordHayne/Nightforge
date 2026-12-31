@@ -388,7 +388,8 @@ Zweig `claude/release-041`, ab `v0.4.0`. Was drin ist, was noch dazukommen kann 
 - [x] Cloud-Spielstände bei GOG und Epic: Ein Stand ersetzt nur noch den, aus dem er entstanden ist (in 0.4.0 konnten welche verloren gehen).
 - [x] Pause im Overlay (Verbindungen, Spielzeit, Spiele mit Cheat-Schutz laufen weiter), Shader aufräumen und leeren, Absturz nach dem ersten Bild, Warten auf Rockstar und
       EA, Satz beim ersten Start, Einrichtung nach einem Download während des Spielens, Startseite im Konsolenmodus, zwei Schutzregeln für die Windows-Umgebung.
-- [x] Umlaute in Ordner- und Laufwerksnamen: Spiele werden dort erkannt und bekommen ihre Einstellungen.
+- [x] Umlaute in Ordner- und Laufwerksnamen: Spiele werden dort erkannt und bekommen ihre Einstellungen, auch Unity-Spiele mit Umlaut im Titel. Das Beenden wartet dort auf ein laufendes Spiel.
+- [x] Minuten auf Akku drücken die gelernte Bildgrenze nicht mehr, und ein halber Download auf einem Laufwerk zählt nicht als wieder da.
 - Nicht dabei: Selbstprüfung ohne Steam und DualSense. Beides ist mehr als eine Fehlerbehebung und kommt mit 0.5.
 - [ ] (Thomas) DXMT 0.81: nur, wenn seine Runde mit Just Cause 4 gut ausgeht.
 - [ ] (Release) Testbau einspielen, Nachttest, Audit über alles seit `v0.4.0`, Live-Liste `docs/RELEASE-0.4.1-LIVE.md`. Push, Tag und Release erst mit Thomas' Ja.

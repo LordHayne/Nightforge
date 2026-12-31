@@ -54,7 +54,12 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
       - Eine Steam-Bibliothek, die Nightforge auf einem Laufwerk mit Umlaut angelegt hat: Ältere Spiele fanden ihre eigenen Dateien nicht. Vorhandene Einträge berichtigt Nightforge vor dem
         nächsten Start von Steam (`Legendary.windowsPath`, `SteamLibraries.spellOut`).
       - Der Problembericht nannte den Rest eines Laufwerksnamens mit Umlaut („…rgens Platte“) (`GameLog.spelledOut`).
-- [ ] (später) Die Auflösung von Unity-Spielen, deren Firma oder Titel einen Umlaut hat (Röki), stellt Nightforge weiter nicht ein (`GameResolution.unityKey`). Seit `Engine.registryFile` ginge es.
+- [x] **Vier kleine Fehler** (31.12., `claude/kleine-041`, aus `claude/kleine-fixes-05`; mit Tests, in keinem Spiel gesehen):
+      - Unity-Spiele mit Umlaut in Firma oder Titel (Röki) bekommen ihre Auflösung wie jedes andere (`GameResolution.unityKey`).
+      - Geht der Mac mitten im Spiel auf Akku oder in den Stromsparmodus, drücken die Minuten danach die gelernte Bildgrenze nicht mehr (`SlowPlay.beforeHeld`). Den Wechsel auf Akku schreibt Nightforge erst jetzt ins Protokoll.
+      - Liegt Nightforge in einem Ordner mit Umlaut, erkennt das Beenden-Skript ein neu geöffnetes. Liegt sein Datenordner in einem, wartet es wieder auf ein laufendes Windows-Spiel. Vorher beendete es dort Steam samt Spiel.
+        Nicht dabei: Pfade, die das Beenden-Skript einmal mit „ü“ als einem und einmal als zwei Zeichen bekommt. Das kommt mit 0.5 (`ProcessList.spellingFunctions`).
+      - Ein halber Steam-Download auf einem angesteckten Laufwerk zählt in „… sind wieder da“ nicht mehr mit (`DriveTakeover.back`).
 - [ ] (ansehen) **Spiele mit Cheat-Schutz** laufen unter dem Overlay weiter, sie werden nicht mehr angehalten.
 - [ ] (ansehen) **Shader, die kein Spiel mehr braucht**, gehen von selbst: eine alte D3DMetal-Fassung eine Woche nach dem letzten Gebrauch, die Shader eines entfernten Spiels einen Tag, nachdem
       es fehlte. Im Zweifel bleibt alles. `tests/ShaderTidyProbe` zeigt vorher, was gehen würde. „Shader leeren“ vergisst nicht mehr, dass ein Spiel schon gespielt wurde.
