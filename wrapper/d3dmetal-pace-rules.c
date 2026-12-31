@@ -1,6 +1,8 @@
 // The rules of d3dmetal-pace.m, apart so a test can run them on made-up values (tests/D3DMetalPaceTest).
+#include <CoreFoundation/CoreFoundation.h>
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <xlocale.h>
@@ -17,6 +19,38 @@ static int parseLimit(const char *text, const char **end) {
 
 static char folded(char c) { return c == '/' ? '\\' : (char)tolower((unsigned char)c); }
 
+/// `bytes` as a string with Windows' slashes, NULL for what isn't UTF-8.
+static CFStringRef text(const char *bytes, size_t length) {
+    char *copy = malloc(length + 1);
+    if (!copy) return NULL;
+    for (size_t i = 0; i < length; i++) copy[i] = bytes[i] == '/' ? '\\' : bytes[i];
+    CFStringRef made = CFStringCreateWithBytes(NULL, (const UInt8 *)copy, (CFIndex)length, kCFStringEncodingUTF8, false);
+    free(copy);
+    return made;
+}
+
+/// Whether `program` lies in `folder`. A name's "ü" is one character or two, and one path may have both: started by
+/// Nightforge it is as the Mac writes it, by Steam as the list of libraries and Valve do. So past ASCII the letters count,
+/// not the bytes.
+static int liesIn(const char *program, const char *folder, size_t length) {
+    size_t i = 0;
+    for (; i < length; i++) {
+        if ((program[i] | folder[i]) & 0x80) break;
+        if (!program[i] || folded(program[i]) != folded(folder[i])) return 0;
+    }
+    if (i == length && !(program[i] & 0x80)) return folded(program[i]) == '\\';
+    CFStringRef whole = text(program, strlen(program)), part = text(folder, length);
+    CFRange found;
+    int lies = whole && part
+        && CFStringFindWithOptions(whole, part, CFRangeMake(0, CFStringGetLength(whole)),
+                                   kCFCompareAnchored | kCFCompareCaseInsensitive | kCFCompareNonliteral, &found)
+        && found.location + found.length < CFStringGetLength(whole)
+        && CFStringGetCharacterAtIndex(whole, found.location + found.length) == '\\';
+    if (whole) CFRelease(whole);
+    if (part) CFRelease(part);
+    return lies;
+}
+
 int nightforge_pace_marked(const char *marker) { return marker && !strcmp(marker, "1"); }
 
 int nightforge_pace_permitted(const char *marker, const char *permit, const char *program) {
@@ -29,10 +63,7 @@ int nightforge_pace_permitted(const char *marker, const char *permit, const char
     while (length > 0 && (folder[length - 1] == '\\' || folder[length - 1] == '/' || folder[length - 1] == '\r')) length--;
     // A drive and a folder at the least ("C:\x"): never a whole drive.
     if (length < 4 || folder[1] != ':') return -1;
-    for (size_t i = 0; i < length; i++) {
-        if (!program[i] || folded(program[i]) != folded(folder[i])) return -1;
-    }
-    return program[length] == '\\' || program[length] == '/' ? limit : -1;
+    return liesIn(program, folder, length) ? limit : -1;
 }
 
 int nightforge_pace_limit(const char *marker, const char *permit, const char *program) {
