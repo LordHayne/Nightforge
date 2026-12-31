@@ -43,8 +43,9 @@ struct QuitScriptTest {
         var sleepLog: URL { root.appendingPathComponent("sleeps.log") }
         var later: URL { root.appendingPathComponent("processes-later.tsv") }
 
-        init() {
-            root = FileManager.default.temporaryDirectory.appendingPathComponent("quit-\(UUID().uuidString)", isDirectory: true)
+        /// `folder`: more of the root's name, for one with umlauts.
+        init(in folder: String = "") {
+            root = FileManager.default.temporaryDirectory.appendingPathComponent("quit-\(UUID().uuidString)\(folder)", isDirectory: true)
             let record = "echo \"$(basename \"$0\") $*\" >> \"$FAKE_LOG\""
             QuitScriptTest.write("""
                 #!/bin/sh
@@ -72,7 +73,7 @@ struct QuitScriptTest {
                 /bin/sleep 4 &
                 wait
                 """, to: bin.appendingPathComponent("caffeinate"), executable: true)
-            QuitScriptTest.write("#!/bin/sh\n# lsof: the program of a listed process lies in the data folder (HOME is the world's root, the prefix in it), unless the\n# test lists it as foreign (FAKE_FOREIGN, a pid a line): a stand-in somebody else runs. Its working folder: none.\ncase \"$*\" in\n  *\"-d txt\"*)\n    pid=\"$(echo \"$*\" | sed -n 's/.*-p \\([0-9]*\\).*/\\1/p')\"\n    [ -n \"$FAKE_FOREIGN\" ] && grep -qx \"$pid\" \"$FAKE_FOREIGN\" 2>/dev/null && exit 1\n    printf 'p%s\\nn%s/engine/bin/wine-preloader\\n' \"$pid\" \"$(cd \"$HOME\" && pwd -P)\" ;;\nesac\nexit 0\n", to: bin.appendingPathComponent("lsof"), executable: true)
+            QuitScriptTest.write("#!/bin/sh\n# lsof: the program of a listed process lies in the data folder (HOME is the world's root, the prefix in it), unless the\n# test lists it as foreign (FAKE_FOREIGN, a pid a line): a stand-in somebody else runs. Its working folder: none.\n# The folder as the disk spells it, letters beyond ASCII only with a locale, as the real one.\ncase \"$*\" in\n  *\"-d txt\"*)\n    pid=\"$(echo \"$*\" | sed -n 's/.*-p \\([0-9]*\\).*/\\1/p')\"\n    [ -n \"$FAKE_FOREIGN\" ] && grep -qx \"$pid\" \"$FAKE_FOREIGN\" 2>/dev/null && exit 1\n    printf 'p%s\\nn%s/engine/bin/wine-preloader\\n' \"$pid\" \"$(cd \"$HOME\" && /bin/pwd -P)\" |\n      if [ \"$LC_CTYPE\" = UTF-8 ]; then cat; else LC_ALL=C tr '\\200-\\377' '?'; fi ;;\nesac\nexit 0\n", to: bin.appendingPathComponent("lsof"), executable: true)
             QuitScriptTest.write("#!/bin/sh\necho \"$*\" >> \"$FAKE_SLEEPLOG\"\n", to: bin.appendingPathComponent("sleep"), executable: true)
             QuitScriptTest.write("#!/bin/sh\n\(record)\n", to: bin.appendingPathComponent("open"), executable: true)
             // FAKE_HANG: steam.exe -shutdown and osascript don't come back, as with a Steam that doesn't answer.
@@ -318,6 +319,25 @@ struct QuitScriptTest {
             check(!FileManager.default.fileExists(atPath: world.pidFile.path), "… and took the file away when it ended")
         }
 
+        // In a folder with umlauts, of one character or two: Nightforge opened again is seen, and with its data there a Windows
+        // game is its own and waited for.
+        for folder in ["Spiele f\u{FC}r K\u{F6}ln", "Spiele fu\u{308}r Ko\u{308}ln", "Spiele fu\u{308}r K\u{F6}ln"] {
+            let again = World()
+            defer { again.cleanUp() }
+            again.processes([(200, steam), (400, "/Volumes/X/\(folder)/Nightforge.app/Contents/MacOS/Nightforge")])
+            let left = again.run(app: "/Volumes/X/\(folder)/Nightforge.app")
+            check(!left.timedOut && left.status == 0 && left.calls.isEmpty,
+                  "Nightforge open again in a folder with umlauts (\(folder.utf8.count) bytes): nothing was ended: \(left.calls)")
+
+            let world = World(in: folder)
+            defer { world.cleanUp() }
+            world.processes([(200, steam), (400, #"C:\Games\steamapps\common\Game\Game.exe"#)])
+            QuitScriptTest.write("200\t\(steam)\n", to: world.later)
+            let result = world.run(limit: 600, switchAfter: 12, gameAtQuit: true)
+            check(!result.timedOut && result.calls == ["open \(world.app)"] && sleeps(world).count >= 3,
+                  "a Windows game with the data in a folder with umlauts (\(folder.utf8.count) bytes): waited for: \(result.calls), \(sleeps(world))")
+        }
+
         // Nightforge, opened again: its own program, with or without arguments.
         for command in ["/Contents/MacOS/Nightforge", "/Contents/MacOS/Nightforge -psn_0_12345"] {
             let world = World()
@@ -486,7 +506,7 @@ struct QuitScriptTest {
               && !Engine.gameAtQuit(started: false, windowsGame: nil) && !Engine.gameAtQuit(started: false, windowsGame: false),
               "GAME_AT_QUIT: a game Nightforge started or one in its session; not known is none")
         check(Engine.steamShutdownScript.contains(#"has_own_process '\steamapps\common\'"#)
-              && Engine.steamShutdownScript.contains(#"SUPPORT="$(cd "$(dirname "$PREFIX")" 2>/dev/null && pwd -P || dirname "$PREFIX")""#),
+              && Engine.steamShutdownScript.contains(#"SUPPORT="$(cd "$(dirname "$PREFIX")" 2>/dev/null && /bin/pwd -P || dirname "$PREFIX")""#),
               "Windows games count only as Nightforge's own processes, by the program in the data folder")
         do {
             // Known as it quit, but no game in the list any more: nothing to come back for, Steam goes.
