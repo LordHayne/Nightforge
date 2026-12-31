@@ -83,14 +83,18 @@ struct SteamPriorityTest {
         let scriptPath = dir.appendingPathComponent("script.sh").path
         write("ps.now", before.replacingOccurrences(of: "@SCRIPT@", with: scriptPath))
         write("ps.after", after.replacingOccurrences(of: "@SCRIPT@", with: scriptPath))
-        write("bin/ps", "#!/bin/bash\nfor a in \"$@\"; do [ \"$a\" = -p ] && exit 1; done\ncat \"$FAKE/ps.now\"\n", executable: true)
+        // Letters beyond ASCII only with a locale, as the real ps.
+        let spelled = #"[ "$LC_CTYPE" = UTF-8 ] && [ -z "$LC_ALL" ] || { LC_ALL=C tr '\200-\377' '?' < "$FAKE/ps.now"; exit; }; cat"#
+        write("bin/ps", "#!/bin/bash\nfor a in \"$@\"; do [ \"$a\" = -p ] && exit 1; done\n\(spelled) \"$FAKE/ps.now\"\n", executable: true)
         write("bin/lsof", "#!/bin/bash\nexit 1\n", executable: true)
         write("bin/taskpolicy", "#!/bin/bash\necho \"$@\" >> \"$FAKE/policy.log\"\n", executable: true)
         write("bin/sleep", "#!/bin/bash\n[ -f \"$FAKE/ps.after\" ] && mv \"$FAKE/ps.after\" \"$FAKE/ps.now\"\n", executable: true)
         write("script.sh", SteamPriority.scriptText, executable: true)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [dir.appendingPathComponent("script.sh").path, dir.appendingPathComponent("pid").path, pattern] + helpers
+        // The pattern out of a file: Foundation's Process writes every "ü" of its arguments as two characters, DetachedProcess doesn't.
+        write("pattern", SteamPriority.Plan(pattern: pattern, helpers: helpers).lines)
+        process.arguments = ["-c", #"exec /bin/bash "$0" "$1" "$(cat "$FAKE/pattern")" "${@:2}""#, scriptPath, dir.appendingPathComponent("pid").path] + helpers
         process.environment = ["PATH": bin.path + ":/usr/bin:/bin", "FAKE": dir.path]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -129,5 +133,13 @@ struct SteamPriorityTest {
         let macGame = "501 31 /Games/Mac [Ed.] & Co/Game.app/Contents/MacOS/Game"
         let macLog = run(pattern: "/Games/Mac [Ed.] & Co/", helpers: helpers, before: "\(macGame)\n\(macHelper)\n", after: "\(macHelper.replacingOccurrences(of: "303 31", with: "303 4"))\n")
         check(macLog == ["-b -p 303", "-B -p 303"], "Mac game with special characters: \(macLog)")
+        // An umlaut in the folder's name, one character or two, whichever of them the pattern has.
+        for name in ["\u{DC}berraschung", "U\u{308}berraschung"] {
+            for running in ["\u{DC}berraschung", "U\u{308}berraschung"] {
+                let umlaut = run(pattern: "\\Epic Games\\\(name)\\", helpers: helpers,
+                                 before: "101 31 Z:\\Epic Games\\\(running)\\x.exe\n\(helper)\n", after: ended)
+                check(umlaut.first == "-b -p 202", "a game in a folder with an umlaut (\(name.utf8.count), \(running.utf8.count) bytes): \(umlaut)")
+            }
+        }
     }
 }
