@@ -86,6 +86,13 @@ func canvas(_ size: CGSize) -> CGContext {
         return Pixels(rep.cgImage!)
     }
 
+    /// The colour at a place once it is as it should be: a picture fades in half a second, on a busy Mac in several.
+    func colour(_ x: Int, _ y: Int, in name: String, until settled: ((r: Int, g: Int, b: Int)) -> Bool) async -> (r: Int, g: Int, b: Int) {
+        var colour = await picture(name).colour(x, y)
+        for _ in 0..<10 where !settled(colour) { colour = await picture(name).colour(x, y) }
+        return colour
+    }
+
     /// Up on the pad's cross, with nothing highlighted: where the highlight goes.
     func up() -> String? {
         PadFocus.shared.clear()
@@ -255,11 +262,11 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
     for place in 1..<model.homeRail.count where bare == nil {
         if await ArtworkStore.shared.stageBackdrop(for: model.games[model.homeRail[place]]) == nil { bare = place }
     }
-    let bright = await page.picture("konsole-start-mit-bild").colour(1800, 200)
+    let bright = await page.colour(1800, 200, in: "konsole-start-mit-bild") { $0.r > 120 }
     check(bright.r > 120, "a game's picture stands behind Home: \(bright)")
     if let bare {
         model.selectOnHome(place: bare)
-        let dark = await page.picture("konsole-start-ohne-bild").colour(1800, 200)
+        let dark = await page.colour(1800, 200, in: "konsole-start-ohne-bild") { $0.r < 40 }
         check(dark.r < 40, "a game without one doesn't stand before the last game's: \(dark)")
     } else {
         check(false, "a game without a picture is on Home")
