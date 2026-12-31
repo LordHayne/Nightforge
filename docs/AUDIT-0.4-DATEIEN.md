@@ -332,7 +332,7 @@ Die Regel selbst hielt 10.000 zufälligen Abläufen stand. Offen war, was um ein
 
 ### Vierte Gegenprüfung (31.12.): Update und Runde zur selben Zeit
 
-Jeder Fall ist eine feste Prüfung in `tests/CloudSyncTest`, die meisten in `roundsBesideUpdates`. Rot mit `5912a2ad`; die Grenze für den freien Platz und der eigene Satz nach 30 s sind mit der alten Regel in den neuen Quellen gegengeprüft.
+Jeder Fall ist eine feste Prüfung in `tests/CloudSyncTest`, die meisten in `roundsBesideUpdates` (die für die andere Fassung im selben Ordner kam erst mit der fünften Gegenprüfung dazu). Rot mit `5912a2ad`; die Grenze für den freien Platz und der eigene Satz nach 30 s sind mit der alten Regel in den neuen Quellen gegengeprüft.
 
 | Fall | Was geschah | Jetzt |
 |---|---|---|
@@ -344,6 +344,20 @@ Jeder Fall ist eine feste Prüfung in `tests/CloudSyncTest`, die meisten in `rou
 | Der eigene Abgleich läuft nach 30 s noch | „Ein anderer Download läuft“ beim Start, „nicht erreichbar“ am Knopf | ein eigener Satz |
 | Das Spiel schreibt noch, während seine Runde hochgeht | „noch nicht gesichert“ bis zum nächsten Öffnen oder Start | nach 4 s genau ein zweiter Versuch |
 | Eine verpasste Runde kommt erst nach dem nächsten Start an die Reihe; ein „%“ im Installationspfad bei Epic | Die laufende Runde galt als erledigt; der Speicherordner war nicht zu erfahren | Sie tut dann nichts, und eine Runde, die inzwischen begann, bleibt offen; nur was Epic nennt, wird auf Variablen geprüft |
+
+### Fünfte Gegenprüfung (31.12.): seltene Reste
+
+Freigegeben ist die Behebung oben. Diese Fälle sind selten, die meisten waren älter. Jeder ist eine feste Prüfung, rot mit `9db35bca` (die letzte Zeile war dort behoben, aber ohne Prüfung).
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| Das Laufwerk läuft voll, während der Stand der Cloud eingesetzt wird, auch der alte lässt sich nicht zurücklegen, und es wird gespielt | Der nächste Start legte den alten Stand zurück, die gespielte Runde war weg | Erst kommt der Ordner nach `Backups/`, auch ohne Netz. Gelingt das nicht, bleibt er, wie er ist, und es wird nicht abgeglichen |
+| Zwei Updates, dazwischen an Nightforge vorbei gespielt; oder die Uhr wird zwischen zwei Updates zurückgestellt | Beide galten als eine Zeitspanne: Der gespielte Stand galt als mitgeliefert, der Stand der Cloud ersetzte ihn (Kopie in `Backups/`) | Jedes Update hat seine eigene Zeitspanne |
+| GOG: Der Speicherordner wird mitten in einer Runde neu angelegt, und erst Runden später ersetzt ein Stand einen in der Cloud | keine Kopie von dem in der Cloud | Der Vermerk geht erst, wenn der Stand der Cloud in `Backups/` liegt oder ohnehin ganz im Ordner ist |
+| Ein Update ersetzt eine nie hochgegangene Runde, und ein zweiter Abgleich folgt vor dem nächsten Start | „gesichert“, obwohl die Runde nur in `Backups/` liegt | „verschiedene Spielstände“, bis das Spiel startet |
+| Zwei Kopien zur selben Zeit (vor dem Update und für einen Abgleich, auf den es nicht mehr wartet) | Die eine räumte die halbe der anderen weg; jede zweite scheiterte | eine nach der anderen, nie auf dem Hauptfaden |
+| Das Laufwerk ist schon voll, während die Stände beiseitegelegt werden | Die halbe Kopie blieb liegen, bis zum nächsten Holen | sie geht sofort |
+| Die Mac-Fassung liegt im Ordner der Windows-Fassung und hat ihre Stände dort woanders | seit der vierten Prüfung behoben | jetzt mit Prüfung |
 
 ## Richtungsfragen
 
