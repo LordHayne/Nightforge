@@ -92,7 +92,10 @@ Spielen, Entdecken, Einschätzung, Mod-Loader, Absturzpaket, Import, Erfolge, VR
 
 **Audit vom 31.12.** (zwei Prüfer, `v0.4.0..acf61126`): freigegeben. Behoben sind der Controller auf der Spielseite (von „Zurück“ nach unten kam „Ändern …“ statt „Spielen“), ein Satz im Versionstext, Pausen bei
 Programmen mit Klammern im Namen und der alte Hitze-Vermerk aus einer Sitzung unter 0.4.0. Danach noch, aus der Prüfung des Imports: Ein Spielstand-Ordner, der da ist, aber nicht gelesen werden kann, galt als
-leer, und Nightforge meldete ihn als abgeglichen (`CloudSaveBackup.files`). Bewusst so gelassen:
+leer (`CloudSaveBackup.files`). Nightforge meldete ihn als abgeglichen, und mit nachgebauten Clouds ging dabei selten auch ein Stand verloren. Jetzt wird er nicht abgeglichen, und war er vor dem Start nicht
+lesbar, ersetzt danach nichts den Stand in der Cloud, es bleibt bei einem Konflikt. Bewusst so gelassen:
+- [ ] (später) **Ein Update über einen beschreibbaren, aber nicht lesbaren Spielstand-Ordner** (Rechte 300) läuft ohne Kopie weiter. War das Hochladen vorher gescheitert und bringt das Update eine eigene Datei
+  mit, ist die Runde weg. War immer so und ist sehr künstlich. Weg: bei „nicht lesbar“ das Update aufschieben, bei „zu groß“ wie bisher weiter.
 - [ ] (später) **`ShaderTidy` kann in zwei seltenen Fällen den Shader-Cache eines installierten Spiels nehmen**, die Folge ist nur ein längerer Start: Das Spiel liegt auf einem abgesteckten Laufwerk, und Steams Liste nennt
   es dort nicht; oder Nightforge sah das Spiel seit dem Update nie, und ein entferntes hat denselben Programmnamen.
 - [ ] (vor dem Release) **Ein GOG-Start** von Hand: Im Nachttest liefen nur Steam-Spiele.
