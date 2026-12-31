@@ -1488,6 +1488,23 @@ struct LaunchHealthTest {
               "the account name in other programs' lines, as a word only: \(others)")
         let gog = scrub(#"GET https://galaxy-library.gog.com/users/50000000000000001/releases {"user_id": "50000000000000001", "galaxy_user_id":50000000000000001}"#)
         check(!gog.contains("50000000000000001") && gog.contains("users/<gog user>/releases"), "GOG user ids: \(gog)")
+        // Names with letters beyond ASCII: as Wine writes them in L"…", and with "ü" as two characters, as the Mac's paths have it.
+        do {
+            let mill = ["J\u{FC}rgens-Mac"]
+            func sent(_ line: String) -> String {
+                GameLog.outbound(line, home: "/Users/jm", user: "jm", fullName: "J\u{FC}rgen M\u{FC}ller", accounts: ["K\u{E4}ferchen"], machine: mill, kept: [])
+            }
+            let escaped = sent(#"0124:err:module:import_dll Library d3d12.dll (needed by L"Z:\\Volumes\\J\x00fcrgens Platte\\Games\\x.exe") not found"#)
+            check(escaped == #"0124:err:module:import_dll Library d3d12.dll (needed by L"Z:\\Volumes\\<drive>\\Games\\x.exe") not found"#,
+                  "a drive's name with an umlaut goes whole: \(escaped)")
+            let first = sent(#"L"Z:\\Volumes\\\x00dcberspiel\\Games\\x.exe""#)
+            check(first == #"L"Z:\\Volumes\\<drive>\\Games\\x.exe""#, "… one that begins with it, too: \(first)")
+            for line in ["save J\u{FC}rgen, K\u{E4}ferchen on J\u{FC}rgens-Mac", "save Ju\u{308}rgen, Ka\u{308}ferchen on Ju\u{308}rgens-Mac",
+                         #"save J\x00fcrgen, K\x00e4ferchen on J\x00fcrgens-Mac"#] {
+                check(sent(line) == "save <user>, <account> on <computer>", "the player's, the account's and the Mac's name, however the umlaut is written: \(sent(line))")
+            }
+            check(GameLog.spelledOut(#"C:\\x00fc\\x64\x \x000a \xd83d\xde00"#) == #"C:\\x00fc\\x64\x \x000a "# + "\u{1F600}", "a folder called x00fc stays, a line break isn't made")
+        }
         check(scrub(tracked) == tracked && scrub(host) == host && scrub(temp) == temp, "redacting twice changes nothing, the temp folder's <id> too")
         check(!GameTest.leaks(tracked + host + temp, home: "/Users/jane", user: "jane", machine: machine)
               && GameTest.leaks(#"Z:\Volumes\Jane SSD\x"#, home: "/Users/jane", user: "jane", machine: machine)
