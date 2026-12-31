@@ -186,7 +186,8 @@ extension CloudSyncTest {
     /// A folder that is there but can't be listed isn't an empty one: the cloud's saves would go over the ones in it, with no copy of those.
     static func unlisted() async {
         for epic in [false, true] {
-            for below in ["", "Slots/"] {
+            // Written to but not listed; listed, but its files can't be looked at.
+            for (below, rights) in [("", 0o300), ("Slots/", 0o300), ("", 0o600), ("Slots/", 0o600)] as [(String, mode_t)] {
                 let world = MadeUp(), mac = Mac(world), other = Mac(world), name = below + "a.sav", store = epic ? "Epic" : "GOG"
                 func sync(_ mac: Mac, _ round: SaveRound) async -> CloudSaves.State { epic ? await mac.epic(round) : await mac.gog(round) }
                 func play(_ mac: Mac, _ text: String) async {
@@ -200,14 +201,31 @@ extension CloudSyncTest {
                 _ = await sync(other, .end)
                 mac.write(name, "here, 3 h")
                 let folder = mac.folder.appendingPathComponent(below).path
-                chmod(folder, 0o300)  // written to, but not listed
+                chmod(folder, rights)
                 let start = await sync(mac, .start), end = await sync(mac, .end), large = SaveFolder.isTooLarge(mac.folder)
                 chmod(folder, 0o700)
                 let there = epic ? world.epic().last?.files[name] : world.gog()["saves/" + name]
                 check(start == .failed && end == .failed && !large && mac.saves == [name: "here, 3 h"] && there == "elsewhere, 2 h",
-                      "\(store): a folder that can't be listed (“\(below)”) stays as it is, here and there: \(start), \(end), \(mac.saves), \(there ?? "–")")
+                      "\(store): a folder that can't be listed (“\(below)”, \(String(rights, radix: 8))) stays as it is, here and there: \(start), \(end), \(mac.saves), \(there ?? "–")")
                 _ = await sync(mac, .start)
                 check(mac.saves[name] == "here, 3 h" || mac.hasInBackups("here, 3 h"), "\(store): and once it can, nothing of it is lost: \(mac.saves)")
+
+                // The saves are gone, nobody can see that at the start, and the game begins anew: the cloud's hours stay.
+                let shop = MadeUp(), anew = Mac(shop)
+                _ = await sync(anew, .start)
+                anew.write(name, "41 h")
+                _ = await sync(anew, .end)
+                shop.pass(3600)
+                anew.remove(name)
+                chmod(anew.folder.appendingPathComponent(below).path, rights)
+                let blind = await sync(anew, .start)
+                chmod(anew.folder.appendingPathComponent(below).path, 0o700)
+                anew.write(name, "anew, 5 min")
+                let after = await sync(anew, .end), kept = epic ? shop.epic().last?.files[name] : shop.gog()["saves/" + name]
+                // An empty folder that can be listed is no riddle, whatever could be said of files in it.
+                let told = rights == 0o300 ? after == .conflict : kept == "41 h" || anew.hasOfCloud("41 h")
+                check((rights == 0o600 || blind == .failed) && told && (rights == 0o600 || kept == "41 h"),
+                      "\(store): begun anew where nobody could look (“\(below)”, \(String(rights, radix: 8))): \(blind), \(after), \(kept ?? "–")")
             }
         }
     }

@@ -277,7 +277,15 @@ extension CloudSaveRecord {
         if round == .start, takesBack, SaveUndo.isOpen(at: undo) {
             SaveUndo.takeBack(place, at: undo, came: whole ? CloudSaveBackup.files(in: place, filter: filter)?.map(\.path) ?? [] : [])
         }
-        guard let files = CloudSaveBackup.files(in: place, filter: filter) else { return self }
+        var listed = true
+        guard let files = CloudSaveBackup.files(in: place, filter: filter, unlisted: { listed = false }) else {
+            guard round == .start, !listed else { return self }
+            // Nobody can say whether the saves began anew here. Without that the cloud's aren't this Mac's to replace.
+            var record = self
+            record.forget()
+            record.open = true
+            return record
+        }
         // GOG's cloud has no empty files: one is what a game that crashed while it saved leaves, and the save is lost here.
         let empty = Set(files.filter { !whole && $0.size == 0 }.map { SaveFolder.key($0.path) }), names = Set(files.map { SaveFolder.key($0.path) }).subtracting(empty)
         var record = self

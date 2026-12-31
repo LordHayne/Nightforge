@@ -205,7 +205,11 @@ struct EpicCloudSync: Sendable {
         }
         // Beside the saves a state may hold files Epic's lists leave out: they come where there is none.
         let place = folder.resolvingSymlinksInPath(), folders = SaveFolder.folders(of: local.paths)
-        let files = (CloudSaveBackup.files(in: staged) ?? []).compactMap { file -> (from: String, to: String)? in
+        guard let came = CloudSaveBackup.files(in: staged) else {
+            note("Epic's saves of \(game): what came can't be read, this Mac's stay")
+            return .failed
+        }
+        let files = came.compactMap { file -> (from: String, to: String)? in
             let to = local.saves[SaveFolder.key(file.path)]?.path ?? SaveFolder.spelled(file.path, as: folders)
             return local.takes(to, in: place) ? (file.path, to) : nil
         }

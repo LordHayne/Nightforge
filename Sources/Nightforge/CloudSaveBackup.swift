@@ -161,8 +161,8 @@ enum CloudSaveBackup {
         // The save folder itself may be reached over a link (a Windows user's folder): it is where the sync works.
         var waiting: [(folder: URL, below: String)] = [(folder.resolvingSymlinksInPath(), "")]
         while let next = waiting.popLast() {
+            var info = stat()
             guard let entries = try? fm.contentsOfDirectory(at: next.folder, includingPropertiesForKeys: Array(keys)) else {
-                var info = stat()
                 if stat(next.folder.path, &info) == 0 ? info.st_mode & S_IFMT == S_IFDIR : errno != ENOENT && errno != ENOTDIR {
                     unlisted()
                     return nil
@@ -170,7 +170,13 @@ enum CloudSaveBackup {
                 continue
             }
             for entry in entries {
-                guard let values = try? entry.resourceValues(forKeys: keys), values.isSymbolicLink != true else { continue }
+                guard let values = try? entry.resourceValues(forKeys: keys) else {
+                    // Gone since, or a name and nothing more: a folder may be listed whose files can't be looked at.
+                    guard lstat(entry.path, &info) == 0 || errno != ENOENT && errno != ENOTDIR else { continue }
+                    unlisted()
+                    return nil
+                }
+                guard values.isSymbolicLink != true else { continue }
                 let path = next.below + entry.lastPathComponent
                 if values.isDirectory == true {
                     waiting.append((entry, path + "/"))
