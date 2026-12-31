@@ -91,7 +91,8 @@ Spielen, Entdecken, Einschätzung, Mod-Loader, Absturzpaket, Import, Erfolge, VR
 - Lädt Rockstars oder EAs Launcher länger als 3 Minuten ohne Fenster, endet das Warten (`StarterWait.quietLimit`) mit einem Hinweis, obwohl er noch arbeitet. Der Grafikweg bleibt, wie er ist.
 
 **Audit vom 31.12.** (zwei Prüfer, `v0.4.0..acf61126`): freigegeben. Behoben sind der Controller auf der Spielseite (von „Zurück“ nach unten kam „Ändern …“ statt „Spielen“), ein Satz im Versionstext, Pausen bei
-Programmen mit Klammern im Namen und der alte Hitze-Vermerk aus einer Sitzung unter 0.4.0. Bewusst so gelassen:
+Programmen mit Klammern im Namen und der alte Hitze-Vermerk aus einer Sitzung unter 0.4.0. Danach noch, aus der Prüfung des Imports: Ein Spielstand-Ordner, der da ist, aber nicht gelesen werden kann, galt als
+leer, und Nightforge meldete ihn als abgeglichen (`CloudSaveBackup.files`). Bewusst so gelassen:
 - [ ] (später) **`ShaderTidy` kann in zwei seltenen Fällen den Shader-Cache eines installierten Spiels nehmen**, die Folge ist nur ein längerer Start: Das Spiel liegt auf einem abgesteckten Laufwerk, und Steams Liste nennt
   es dort nicht; oder Nightforge sah das Spiel seit dem Update nie, und ein entferntes hat denselben Programmnamen.
 - [ ] (vor dem Release) **Ein GOG-Start** von Hand: Im Nachttest liefen nur Steam-Spiele.
