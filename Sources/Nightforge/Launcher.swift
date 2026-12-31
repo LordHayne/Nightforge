@@ -790,6 +790,7 @@ enum Launcher {
                 steamBegins = Engine.steamBeginsNow()
                 SteamGuideButton.turnOff(steamRoot: Engine.steamRoot)
                 SteamProgram.apply(steamRoot: Engine.steamRoot)
+                SteamLibraries.spellOut(steamRoot: Engine.steamRoot)
                 startsSteam = true
             }
         }

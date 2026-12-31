@@ -630,7 +630,7 @@ enum Engine {
         let drive = prefix.appendingPathComponent("drive_c", isDirectory: true).standardizedFileURL.path + "/"
         let path = url.standardizedFileURL.path
         if path.hasPrefix(drive) {
-            return "C:\\" + path.dropFirst(drive.count).replacingOccurrences(of: "/", with: "\\")
+            return "C:\\" + String(path.dropFirst(drive.count)).precomposedStringWithCanonicalMapping.replacingOccurrences(of: "/", with: "\\")
         }
         return Legendary.windowsPath(path)
     }
@@ -3946,6 +3946,7 @@ enum Engine {
         if fresh {
             SteamGuideButton.turnOff(steamRoot: steamRoot)
             SteamProgram.apply(steamRoot: steamRoot)
+            SteamLibraries.spellOut(steamRoot: steamRoot)
             SteamResumes.applyBeforeStart(mac: false)  // "Continue Download"
             SteamUpdateWishes.applyBeforeStart(steamRoot: steamRoot, bottle: bottle)  // "Update" on a game's button
             SteamAutoUpdate.applyBeforeStart(steamRoot: steamRoot, bottle: bottle, steamRunning: false)  // with the switch on
