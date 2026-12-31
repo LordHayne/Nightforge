@@ -19,6 +19,9 @@ enum MacUnityScreen {
     /// Switches of a player's own that set the screen: then theirs rule.
     static let screenSwitches = ["-screen-fullscreen", "-window-mode", "-popupwindow", "-screen-width", "-screen-height"]
 
+    /// For Windows games too (GameResolution.fit).
+    static func setsScreen(_ arguments: [String]) -> Bool { arguments.contains { screenSwitches.contains($0.lowercased()) } }
+
     enum Decision: Equatable {
         /// No Unity app in the folder: nothing to do.
         case notUnity
@@ -35,8 +38,7 @@ enum MacUnityScreen {
     static func decide(unity: Bool, domains: [String], saved: [String: Int], playerArguments: String) -> Decision {
         guard unity else { return .notUnity }
         if let domain = domains.first(where: { saved[$0] != nil }), let mode = saved[domain] { return .kept(domain: domain, mode: mode) }
-        let words = playerArguments.lowercased().split(separator: " ").map(String.init)
-        if words.contains(where: { word in screenSwitches.contains(word) }) { return .playersOwn }
+        if setsScreen(playerArguments.split(separator: " ").map(String.init)) { return .playersOwn }
         return .fullScreen(domain: domains.first ?? "?")
     }
 
