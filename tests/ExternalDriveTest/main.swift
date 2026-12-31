@@ -356,6 +356,8 @@ struct ExternalDriveTest {
         let umlaut = URL(fileURLWithPath: "/Volumes/U\u{308}berspiel", isDirectory: true)
         check(Array(DriveLibrary.windowsPath(of: DriveLibrary.windowsSteam(on: umlaut)).utf8) == Array("Z:\\Volumes\\\u{DC}berspiel\\Nightforge Games".utf8),
               "an umlaut in the drive's name is one character to Steam and its games, as Windows has it")
+        let own = Engine.prefix.appendingPathComponent("drive_c/GOG Games/U\u{308}berraschung", isDirectory: true)
+        check(Array(Engine.windowsPath(of: own).utf8) == Array("C:\\GOG Games\\\u{DC}berraschung".utf8), "… and in a game's folder on C:, too")
         check(DriveLibrary.macSteam(on: drive).path == "/Volumes/Spiele test/Nightforge Games/Steam for Mac", "Steam for Mac's library")
         check(DriveLibrary.epic(on: drive).path == "/Volumes/Spiele test/Nightforge Games/Epic Games", "Epic's folder")
         check(LibraryScanner.macPath(forWindowsPath: #"Z:\Volumes\Spiele test\Nightforge Games"#, in: bottle)?.path
