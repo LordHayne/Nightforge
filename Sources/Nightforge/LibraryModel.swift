@@ -1207,6 +1207,9 @@ final class LibraryModel: ObservableObject {
                 }
                 let reading = PowerSource.reading()
                 if reading.source != power {
+                    if reading.source.onBattery, !power.onBattery, allGames.contains(where: { $0.bottle.isBuiltIn && isRunning($0) }) {
+                        GameLog.note(SlowPlay.heldNote)
+                    }
                     power = reading.source
                     refreshDownloadStanding()
                 }

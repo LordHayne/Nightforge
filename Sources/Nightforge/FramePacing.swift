@@ -120,7 +120,9 @@ enum FramePacing {
         if state.ranHot == true {
             GameLog.note("Frame pacing: the last session ran hot, not learned from")
         } else {
-            let rates = rates(in: log?(mark) ?? GameLog.session(since: mark, file: state.log), programs: Set(Engine.executables(in: installDir)))
+            // Up to where the Mac itself held back: 30 FPS on battery is no limit the game needs at the socket.
+            let played = SlowPlay.beforeHeld(log?(mark) ?? GameLog.session(since: mark, file: state.log))
+            let rates = rates(in: played, programs: Set(Engine.executables(in: installDir)))
             state = next(state, rates: rates,
                          standard: GameOptions.standardFrameLimit(state.context.refreshRate, lowPower: state.context.lowPower == true))
         }
