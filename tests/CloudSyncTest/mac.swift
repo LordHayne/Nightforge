@@ -166,7 +166,7 @@ final class Mac: @unchecked Sendable {
         look(round, SaveFilter(), whole: false)
         guard world.online else { return .failed }
         let places = [(name: "saves", folder: folder)] + more
-        let sync = GOGCloudSync(id: "1", system: "windows", game: "Probe", turn: turn, backUp: { self.backUp($0?.map { CloudSaveBackup.Source(name: "Cloud", folder: $0) } ?? places.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) }) },
+        let sync = GOGCloudSync(id: "1", system: "windows", game: "Probe", turn: turn, backUp: { self.backUp($0?.map { .cloud($0) } ?? places.map { CloudSaveBackup.Source(name: $0.name, folder: $0.folder) }) },
                                 run: { await self.through($0) { self.world.gogdl($0) } }, note: { self.notes.append($0) },
                                 keep: { self.keep($0, CloudSaveRecords.key("1/\($1.name)", $1.folder)) })
         said = await sync.sync(places.map { place in
@@ -190,7 +190,7 @@ final class Mac: @unchecked Sendable {
         let filter = world.filter, own = CloudSaveBackup.Source(name: "saves", folder: folder, filter: filter), key = key
         look(round, filter, whole: true)
         let sync = EpicCloudSync(app: "ProbeGame", folder: folder, filter: filter, game: "Probe", undo: undo, loaded: loaded, copies: copies(of: "saves", folder), turn: turn,
-                                 backUp: { self.backUp([$0.map { CloudSaveBackup.Source(name: "Cloud", folder: $0) } ?? own]) },
+                                 backUp: { self.backUp([$0.map { .cloud($0) } ?? own]) },
                                  run: { arguments, folder in await self.through(arguments) { self.world.legendary($0, folder: folder ?? self.folder) } },
                                  note: { self.notes.append($0) }, keep: { self.keep($0, key) })
         said = await sync.sync(record, round)

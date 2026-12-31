@@ -66,7 +66,9 @@ extension CloudSyncTest {
         check(records.starts("1") && !records.starts("1") && records.loadedWith("1", game, game) == nil, "until it is started")
         records.games["1/more saves@x"] = CloudSaveRecord(folder: "/games/Fox/Saves/More")
         records.games["1/elsewhere@x"] = CloudSaveRecord(folder: "/games/Foxes")
-        check(records.folders(of: "1", in: game) == ["more saves": URL(fileURLWithPath: "/games/Fox/Saves/More", isDirectory: true)], "the save folders an update may write to: \(records.folders(of: "1", in: game))")
+        records.games["1/more saves@y"] = CloudSaveRecord(folder: "/games/Fox/Save")
+        check(records.folders(of: "1", in: game) == ["Save", "Saves/More"].map { CloudSaveBackup.Source(name: "more saves", folder: URL(fileURLWithPath: "/games/Fox/\($0)", isDirectory: true)) },
+              "the save folders an update may write to, two of one name too: \(records.folders(of: "1", in: game))")
         records.belong(to: "Ciri")
         check(records.games.isEmpty, "another account's cloud has nothing in common with this Mac")
 
@@ -108,6 +110,14 @@ extension CloudSyncTest {
         let filter = EpicSaves.filter(fromMetadata: Data(#"{"metadata": {"customAttributes": {"CloudIncludeList": {"value": "Saves/,*.sav,cfg/*.ini"}, "CloudExcludeList": {"value": "Saves/cache/,.tmp"}}}}"#.utf8))
         check(["Saves/a.dat", "deep/er/b.sav", "cfg/user.ini", "cfg/deep/x.ini"].allSatisfy(filter.keeps), "Epic's lists: what is a save")
         check(!["Game.exe", "Saves/cache/x", "Saves/a.tmp", "user.ini"].contains(where: filter.keeps), "and what isn't")
+        // Where the saves are, before legendary has noted it (core.py, get_save_path).
+        let fox = URL(fileURLWithPath: "/Games/Fox", isDirectory: true)
+        func place(_ value: String, account: String? = "geralt") -> String? {
+            EpicSaves.folder(fromMetadata: (try? JSONSerialization.data(withJSONObject: ["metadata": ["customAttributes": ["CloudSaveFolder": ["value": value]]]])) ?? Data(), in: fox, account: account)?.path
+        }
+        check(place("{InstallDir}\\Saved\\SaveGames\\") == "/Games/Fox/Saved/SaveGames" && place("{installdir}") == "/Games/Fox" && place("{InstallDir}/Saves/{EpicID}") == "/Games/Fox/Saves/geralt", "saves in the game's own folder")
+        for elsewhere in ["{AppData}/Fox", "{UserDir}\\My Games", "{InstallDir}/../Other", "{InstallDir}/{Unknown}", "Saves", ""] { check(place(elsewhere) == nil, "not in the game's folder: \(elsewhere)") }
+        check(place("{InstallDir}/{EpicID}", account: nil) == nil && EpicSaves.folder(fromMetadata: Data("{}".utf8), in: fox, account: nil) == nil, "nor where the metadata don't say")
         check(EpicSaves.filter(fromMetadata: Data("{}".utf8)) == SaveFilter() && SaveFilter().keeps("anything") && !SaveFilter(exclude: ["*.log"]).keeps("a.log"), "no lists: everything is")
         check(EpicSaves.states(inList: "Save games:\n- Fox (\"Fox\")\n + 2026.12.30-15.50.56.manifest\n + 2026.12.29-15.50.56.manifest\n") == ["2026.12.30-15.50.56.manifest", "2026.12.29-15.50.56.manifest"]
               && EpicSaves.states(inList: "Save games:\n") == [] && EpicSaves.states(inList: "") == nil, "Epic's list of states; no list isn't an empty one")
@@ -355,6 +365,33 @@ extension CloudSyncTest {
         check(!syncs.isBusy, "but it waits for what comes to its end")
         _ = await hanging
 
+        // An update waits for the round on its way up, and the game's next sync for the update; another game's doesn't.
+        order = []
+        async let round = syncs.run("gog/1", work("round", 0.3))
+        try? await Task.sleep(for: .seconds(0.05))
+        let may = await syncs.updateBegins("gog/1")
+        order.append("update begins")
+        async let missed = syncs.run("gog/1", work("missed", 0.01))
+        async let beside = syncs.run("gog/2", work("other", 0.01))
+        try? await Task.sleep(for: .seconds(0.3))
+        let quits = !syncs.isBusy  // nothing Nightforge's end waits for
+        order.append("update ends")
+        syncs.updateEnds("gog/1")
+        _ = await (round, missed, beside)
+        check(may && quits && order == ["round begins", "round ends", "update begins", "other begins", "other ends", "update ends", "missed begins", "missed ends"], "an update between two syncs: \(order)")
+
+        // It gives way after a while, and the start it was for has waited that long already.
+        async let long = syncs.run("gog/1", work("hangs", 3))
+        try? await Task.sleep(for: .seconds(0.05))
+        let since = Date(), update = await syncs.updateBegins("gog/1", patience: 0.5), next = await syncs.run("gog/1", patience: 1, work("start", 0.01)), both = Date().timeIntervalSince(since)
+        check(!update && next == nil && both < 1.35, "the update and the start after it wait no longer than the start alone: \(update), \(String(describing: next)), \(both) s")
+        let called = Task { await syncs.updateBegins("gog/1") }
+        try? await Task.sleep(for: .seconds(0.05))
+        called.cancel()
+        let cancelled = Date(), off = await called.value
+        check(!off && Date().timeIntervalSince(cancelled) < 0.5, "called off, it waits no more")
+        _ = await long
+
         // A round nobody saw the end of is about to go up, and the game is started: it goes up beside it, and the start waits for the look alone.
         for epic in [false, true] {
             let world = MadeUp(), mac = Mac(world)
@@ -543,13 +580,16 @@ extension CloudSyncTest {
     /// `--play gogdl|legendary <the cloud's file> <arguments>`
     static func playProgram(_ arguments: [String]) -> Never {
         let file = URL(fileURLWithPath: arguments[1]), world = MadeUp(file)
+        func takes(_ what: String) { usleep(UInt32(((try? JSONDecoder().decode([Double].self, from: Data(contentsOf: file.appendingPathExtension(what))))?.first ?? 0) * 1e6)) }
         // "update 42 … --path <folder>" and "install Fox …": the files beside the cloud's, into the game's folder.
         if arguments.contains("update") || arguments.contains("--update-only") {
+            takes("takes")
             let brings = (try? JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: file.appendingPathExtension("update")))) ?? [:]
             for (folder, files) in brings { for (name, text) in files { try? Data(text.utf8).write(to: URL(fileURLWithPath: folder, isDirectory: true).appendingPathComponent(name)) } }
             print("[cli] INFO: Finished installation process in 0 seconds.")
             exit(0)
         }
+        takes("line")
         let result: Legendary.Output?
         if arguments[0] == "gogdl" {
             result = world.gogdl(Array(arguments.dropFirst(4)))  // after --auth-config-path <file>
@@ -643,7 +683,6 @@ extension CloudSyncTest {
         _ = await store.syncSaves(probe, upload: false)
         text("42 h, on this Mac alone", save)
         write([game.path: ["Saves/slot1.sav": "as it comes"]], file.appendingPathExtension("update"))
-        try? await Task.sleep(for: .seconds(1))  // a backup is named by its second
         let updated = await store.update(probe, progress: { _ in }), brought = (try? String(contentsOf: save, encoding: .utf8)) ?? "–"
         let started = await store.syncSaves(probe, upload: false)
         check(updated == .updated && brought == "as it comes" && started == .synced && (try? String(contentsOf: save, encoding: .utf8)) == "41 h" && MadeUp(file).gog() == ["saves/slot1.sav": "41 h"]
@@ -773,7 +812,6 @@ extension CloudSyncTest {
         text("PC + 1 h, on this Mac alone", save2)
         text(#"{"Windows": [{"app_name": "Fox", "build_version": "2"}]}"#, Legendary.configDir.appendingPathComponent("assets.json"))
         write([drive.path: ["Saves/a.sav": "as it comes"]], file.appendingPathExtension("update"))
-        try? await Task.sleep(for: .seconds(1))
         let epicUpdate = await epicStore.update(fox2, progress: { _ in }), epicBrought = read(save2), epicStart = await epicStore.syncSaves(fox2, upload: false)
         check(epicUpdate == .updated && epicBrought == "as it comes" && epicStart == .synced && read(save2) == "PC" && MadeUp(file).epic().last?.files == ["Saves/a.sav": "PC"] && inBackups("PC + 1 h, on this Mac alone"),
               "Epic: an update puts a file of its own over a save: the cloud's comes back, and this Mac's is in Backups: \(epicUpdate), \(epicBrought), \(epicStart), \(read(save2))")

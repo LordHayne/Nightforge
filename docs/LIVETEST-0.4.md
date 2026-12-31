@@ -1212,6 +1212,9 @@ Was die Programme allein tun, ist gegen einen eigenen Server belegt (`tests/Clou
 - [ ] **O10. Umzug (falls ein Spiel seine Stände im Spielordner hat).** Auf ein anderes Laufwerk verschieben, starten, speichern, beenden. **Bestanden:** „Spielstand gesichert“, kein Konflikt.
 - [ ] **O11. Von 0.4.0 herüber (mit einem dritten, nie gespielten Spiel, solange 0.4.0 noch installiert ist).** In 0.4.0 eine Runde mit Netz spielen und speichern. Noch einmal mit Netz starten, dann WLAN aus, weiterspielen, speichern, beenden.
       Die neue Fassung einspielen, WLAN an, das Spiel starten. **Bestanden:** kein Konflikt, der letzte Stand ist im Spiel und nach der Runde „Spielstand gesichert“; der neueste Ordner des Spiels in `Backups/` enthält `Cloud` mit dem Stand davor.
-- [ ] **O12. Danach.** Diese Spiele entfernen. Aus `Backups/` nur ihre Ordner löschen, dazu `ORDNER.runde3` und `ORDNER.runde4`.
+- [ ] **O12. Update mit Ständen im Spielordner (falls ein Spiel sie dort hat: `folder` in `cloud.json` liegt im Ordner des Spiels).** WLAN aus, weiterspielen, speichern, beenden. Nightforge beenden. Ein Update vortäuschen: in `K/GOG/installed.json`
+      beim Spiel `build`, bei Epic in legendarys `installed.json` `version` auf einen anderen Wert setzen (vorher eine Kopie der Datei; Epic lädt dann das ganze Spiel neu, also ein kleines nehmen). WLAN an, Nightforge öffnen, „Aktualisieren & spielen“.
+      **Bestanden:** Im neuesten Ordner des Spiels in `Backups/` liegt der Stand der Runde ohne Netz, er ist im Spiel, und nach der Runde steht „Spielstand gesichert“. Ob ein echtes Update dort eine eigene Datei ablegt, zeigt das nicht; das belegt nur `tests/CloudSyncTest`.
+- [ ] **O13. Danach.** Diese Spiele entfernen. Aus `Backups/` nur ihre Ordner löschen, dazu `ORDNER.runde3` und `ORDNER.runde4`.
 
 **Rot, sofort aufhören:** Ein Stand, der in O2 oder O3 hochging, ist in O5 nicht mehr da. Dann nichts weiter starten; der Stand liegt in `ORDNER.runde3`, die letzten auch in `Backups/`. Das Protokoll sichern.

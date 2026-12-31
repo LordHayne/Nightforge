@@ -102,8 +102,10 @@ enum StoreUpdate: Equatable {
     enum Skip: Equatable {
         /// The store out of reach (offline, no answer).
         case offline
-        /// Another download of the store's is running, which can't share.
+        /// Another download of the store's is running, which can't share – or the game's saves are on their way.
         case busy
+        /// No room to copy the saves in the game's folder first, which it may write over.
+        case noRoom
     }
 }
 

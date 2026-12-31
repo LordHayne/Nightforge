@@ -432,6 +432,60 @@ let gogFound: [Case] = [
         mac.write("a.sav", "20 min")
         await mac.gog(.end)
     }, end: End(cloud: ["saves/a.sav": "20 min"], mac: ["a.sav": "20 min"], said: .synced), kept: ["40 h"]),
+    // Third check (docs/AUDIT-0.4-DATEIEN.md).
+    Case(name: "an update puts its file over a round that never went up, and so do the next ones: the copy stays", worksIn040: true, play: { world, mac in
+        world.putGOG("saves/a.sav", "40 h", at: world.now - day)
+        await mac.gog(.start)
+        world.pass(120)
+        mac.write("a.sav", "41 h")
+        for round in 1...4 {
+            world.pass(60)
+            mac.update(["a.sav": "as it comes \(round)"])
+            await mac.gog(.start)
+            world.pass(120)
+            mac.write("a.sav", "round \(round)")
+            await mac.gog(.end)
+        }
+    }, end: End(cloud: ["saves/a.sav": "round 4"], mac: ["a.sav": "round 4"], said: .synced), kept: ["41 h", "round 1"]),
+    Case(name: "an update writes over the save while the round goes up", play: { world, mac in
+        world.putGOG("saves/a.sav", "40 h", at: world.now - day)
+        await mac.gog(.start)
+        world.pass(120)
+        mac.write("a.sav", "41 h")
+        let calls = mac.asked.count
+        mac.beforeRun = { if $0 == calls + 1 { mac.update(["a.sav": "as it comes"]) } }
+        let end = await mac.gog(.end)
+        mac.beforeRun = nil
+        await mac.gog(.start)
+        if end != .failed { mac.said = .failed }
+    }, end: End(cloud: ["saves/a.sav": "40 h"], mac: ["a.sav": "40 h"], said: .synced), kept: ["41 h"]),
+    Case(name: "two files went up, only one can be fetched to make sure, and then a round", worksIn040: true, play: { world, mac in
+        for name in ["a", "b"] { world.putGOG("saves/\(name).sav", "v1", at: world.now - day) }
+        await mac.gog(.start)
+        world.pass(120)
+        for name in ["a", "b"] { mac.write("\(name).sav", "Mac v2") }
+        let calls = mac.asked.count
+        mac.beforeRun = { if $0 == calls + 3 { world.fail("GET", after: 1, how: "500") } }
+        await mac.gog(.end)
+        mac.beforeRun = nil
+        world.fail(nil, after: 0, how: "")
+        world.pass(120)
+        for name in ["a", "b"] { mac.write("\(name).sav", "Mac v3") }
+        await mac.gog(.end)
+    }, end: End(cloud: ["saves/a.sav": "Mac v3", "saves/b.sav": "Mac v3"], mac: ["a.sav": "Mac v3", "b.sav": "Mac v3"], said: .synced)),
+    Case(name: "from 0.4.0, and of its copy one file is as in the cloud and the other isn't: played elsewhere", worksIn040: true, play: { world, mac in
+        mac.rule = .asIn040
+        for name in ["a", "b"] { world.putGOG("saves/\(name).sav", "v1", at: world.now - day) }
+        await mac.gog(.start)
+        await mac.gog(.start)
+        world.pass(60)
+        world.putGOG("saves/b.sav", "PC v2", at: world.now)
+        world.pass(60)
+        mac.write("b.sav", "Mac v2")
+        mac.rule = .now
+        await mac.gog(.start)
+        await mac.gog(.end)
+    }, end: End(cloud: ["saves/a.sav": "v1", "saves/b.sav": "PC v2"], mac: ["a.sav": "v1", "b.sav": "Mac v2"], said: .conflict), kept: ["Mac v2"]),
     // Known and left so: nothing is there to lose, and the saves of the other account stay on the Mac.
     Case(name: "another account, whose cloud is empty, gets this Mac's saves", worksIn040: true, play: { world, mac in
         mac.write("a.sav", "account A")
@@ -738,6 +792,42 @@ let epicFound: [Case] = [
         mac.write("a.sav", (mac.saves["a.sav"] ?? "–") + " + Mac")
         await mac.epic(.end)
     }, end: End(cloud: ["a.sav": "PC v3 + Mac"], mac: ["a.sav": "PC v3 + Mac"], said: .synced)),
+    // Third check.
+    Case(name: "an update writes over the save while the round goes up", play: { world, mac in
+        world.putEpic(["a.sav": "40 h"], at: world.now - day)
+        await mac.epic(.start)
+        world.pass(120)
+        mac.write("a.sav", "41 h")
+        let calls = mac.asked.count
+        mac.beforeRun = { if $0 == calls + 1 { mac.update(["a.sav": "as it comes"]) } }
+        let end = await mac.epic(.end)
+        mac.beforeRun = nil
+        await mac.epic(.start)
+        if end != .failed { mac.said = .failed }
+    }, end: End(cloud: ["a.sav": "40 h"], mac: ["a.sav": "40 h"], said: .synced), kept: ["41 h"]),
+    Case(name: "from 0.4.0, and of its copy one file is as in the cloud and the other isn't: played elsewhere", worksIn040: true, play: { world, mac in
+        mac.rule = .asIn040
+        world.putEpic(["a.sav": "v1", "b.sav": "v1"], at: world.now - day)
+        await mac.epic(.start)
+        await mac.epic(.start)
+        world.putEpic(["a.sav": "v1", "b.sav": "PC v2"], at: world.now - 7200)
+        mac.write("b.sav", "Mac v2", at: world.now - 3600)
+        mac.rule = .now
+        await mac.epic(.start)
+        await mac.epic(.end)
+    }, end: End(cloud: ["a.sav": "v1", "b.sav": "PC v2"], mac: ["a.sav": "v1", "b.sav": "Mac v2"], said: .conflict), kept: ["Mac v2"]),
+    Case(name: "from 0.4.0, its last round didn't arrive, and an update put a file of its own beside it", worksIn040: true, play: { world, mac in
+        mac.rule = .asIn040
+        world.putEpic(["a.sav": "40 h", "b.sav": "v1"], at: world.now - day)
+        await mac.epic(.start)
+        await mac.epic(.start)
+        world.pass(60)
+        mac.write("b.sav", "Mac v2", at: world.now - 3600)
+        mac.rule = .now
+        mac.update(["a.sav": "as it comes"])
+        await mac.epic(.start)
+        await mac.epic(.missed)
+    }, end: End(cloud: ["a.sav": "40 h", "b.sav": "v1"], mac: ["a.sav": "as it comes", "b.sav": "Mac v2"], said: .conflict), kept: ["40 h", "Mac v2"]),
     // Plain legendary there goes by the name of the state: one far ahead of the clock would win over the round played after it.
     Case(name: "a short round here, then ten minutes on a PC with legendary alone", play: { world, mac in
         world.putEpic(["a.sav": "v1"], at: world.now - 30)
@@ -919,6 +1009,21 @@ extension CloudSyncTest {
             }
         }
 
+        // Made anew with the same saves in it: nothing to send, and that settles it – the next round is one like any other.
+        world.clear()
+        mac = Mac(world)
+        world.putGOG("saves/a.sav", "40 h", at: world.now - day)
+        await mac.gog(.start)
+        world.pass(120)
+        mac.anew()
+        let same = await mac.gog(.missed), settled = mac.record.anew
+        await mac.gog(.start)
+        world.pass(600)
+        mac.write("a.sav", "41 h")
+        let before = mac.asked.count, on = await mac.gog(.end)
+        check(same == .synced && settled == nil && on == .synced && world.gog() == ["saves/a.sav": "41 h"] && ofCloud().isEmpty && mac.asked.count - before == 3,
+              "GOG: made anew with the same saves: the round after it copies nothing: \(text(same)), \(String(describing: settled)), \(text(on)), \(ofCloud()), \(mac.asked.count - before) calls")
+
         // The same as from 0.4.0 where the game's other folder can't be looked at: nothing is noted that would let it go up without the copy.
         world.clear()
         mac = Mac(world, .asIn040)
@@ -947,14 +1052,14 @@ extension CloudSyncTest {
         check(gog == .tooLarge && epic == .tooLarge && world.gog().isEmpty && world.epic().isEmpty, "more files than saves take: \(text(gog)), \(text(epic))")
 
         // The copy before an update: no room for it holds the update up, a folder that can never be copied doesn't.
-        func updates(_ reserve: Int64) async -> Bool {
-            await CloudSaveBackup.beforeUpdate([CloudSaveBackup.Source(name: "saves", folder: mac.folder)], game: "Probe", store: "Store", backups: mac.backups, reserve: reserve)
+        func updates(_ megabytes: Int64) async -> Bool {
+            await CloudSaveBackup.beforeUpdate([CloudSaveBackup.Source(name: "saves", folder: mac.folder)], game: "Probe", store: "Store", backups: mac.backups, free: { _ in megabytes << 20 })
         }
-        let large = await updates(0)
+        let large = await updates(900)
         mac.wipe()
-        let empty = await updates(.max / 2)
+        let empty = await updates(0)
         mac.write("a.sav", "41 h")
-        let noRoom = await updates(.max / 2), room = await updates(0)
+        let noRoom = await updates(100), room = await updates(101)  // a nearly full disk: the copy, and 100 MB beside it
         check(large && empty && !noRoom && room && mac.hasInBackups("41 h"), "before an update: too large \(large), nothing there \(empty), no room \(noRoom), room \(room)")
 
         // A start given up while the cloud's saves are on their way, and another right after.
@@ -1011,5 +1116,203 @@ extension CloudSyncTest {
         // Epic's clock on the wall: a save from the other half of the year.
         let berlin = TimeZone(identifier: "Europe/Berlin")!, july = Date(timeIntervalSince1970: 1_783_944_000), december = Date(timeIntervalSince1970: 1_798_645_856)
         check(EpicSaves.stated(july, zone: berlin, now: december) == july + 3600 && EpicSaves.stated(december, zone: berlin, now: december) == december, "a state's time from the other half of the year is an hour off")
+    }
+}
+
+/// A game at GOG or Epic with its saves in its own folder, and the updates it gets: the store, its program made up, Nightforge's files.
+@MainActor
+final class Shop {
+    let epic: Bool, id: String, game: URL, file: URL
+    /// Whether GOG answers, and the save folder it names in the game's; nil: it keeps no saves of it.
+    let online = LockedValue(true), place = LockedValue<String?>("Saves"), free = LockedValue(Int64(1) << 40)
+    private var gog = GOGStore(), legendary = EpicStore(), probe: Game!
+
+    private static let backups = Engine.supportDir.appendingPathComponent("Backups", isDirectory: true)
+    private var folder: URL { Engine.supportDir.appendingPathComponent(epic ? "Epic" : "GOG", isDirectory: true) }
+
+    /// `noted`: legendary has the save folder already.
+    init?(_ id: String, epic: Bool, noted: Bool = true, saves: String = "{InstallDir}\\") async {
+        (self.epic, self.id) = (epic, id)
+        file = Engine.supportDir.appendingPathComponent("cloud-\(id).json")
+        game = (epic ? Legendary.gamesDir : GOGDL.windowsGamesDir).appendingPathComponent("Shop \(id)", isDirectory: true)
+        let config = Legendary.configDir, world = MadeUp(), now = Date().timeIntervalSince1970
+        CloudSyncTest.install(epic ? Legendary.componentID : GOGDL.componentID, epic ? "legendary" : "gogdl", world: file)
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent("cloud.json"))
+        write("MZ", "probe.exe")
+        Self.json(["username": "Geralt", "displayName": "Geralt"], folder.appendingPathComponent("account.json"))
+        world.now = now
+        if epic {
+            Self.encode(EpicLibrary(games: [EpicGame(appName: id, title: "Shop \(id)", folder: "Shop \(id)", cloudSaves: true)], loaded: Date()), folder.appendingPathComponent("library.json"))
+            Self.json(["account_id": "geralt"], config.appendingPathComponent("user.json"))
+            let entry = ["app_name": id, "install_path": game.path, "executable": "probe.exe", "version": "1"].merging(noted ? ["save_path": game.path] : [:]) { $1 }
+            Self.json([id: entry], config.appendingPathComponent("installed.json"))
+            Self.json(["metadata": ["customAttributes": ["CloudSaveFolder": ["value": saves], "CloudIncludeList": ["value": "Saves/"]]]], config.appendingPathComponent("metadata/\(id).json"))
+            Self.json(["Windows": [["app_name": id, "build_version": "2"]]], config.appendingPathComponent("assets.json"))
+            world.putEpic(["Saves/a.sav": "40 h"], at: now - day)
+        } else {
+            write(#"{"name": "Shop", "buildId": "1", "clientId": "c", "playTasks": [{"isPrimary": true, "path": "probe.exe"}]}"#, "goggame-\(id).info")
+            Self.encode(GOGLibrary(games: [GOGGame(id: id, title: "Shop \(id)")], loaded: Date()), folder.appendingPathComponent("library.json"))
+            Self.encode([id: GOGInstall(id: id, path: game, platform: .windows, build: "1", language: "en-US", size: 1)], folder.appendingPathComponent("installed.json"))
+            Self.json([String: String](), GOGDL.authFile)
+            world.putGOG("saves/a.sav", "40 h", at: now - day)
+        }
+        world.save(to: file)
+        guard await open() else { return nil }
+    }
+
+    /// Nightforge opened anew.
+    @discardableResult func open() async -> Bool {
+        let (online, place, free) = (self.online, self.place, self.free)
+        if epic {
+            legendary = EpicStore()
+            legendary.online = { false }
+            legendary.free = { _ in free.withLock { $0 } }
+            probe = await legendary.library().first { $0.gameID == .epic(id) }
+        } else {
+            gog = GOGStore()
+            gog.online = { false }
+            gog.free = { _ in free.withLock { $0 } }
+            gog.fetch = { _, _ in
+                guard online.withLock({ $0 }) else { throw URLError(.notConnectedToInternet) }
+                guard let place = place.withLock({ $0 }) else { return Data(#"{"content": {"Windows": {"cloudStorage": {"enabled": false, "locations": []}}}}"#.utf8) }
+                return Data(#"{"content": {"Windows": {"cloudStorage": {"enabled": true, "locations": [{"name": "saves", "location": "<?INSTALL?>/\#(place)"}]}}}}"#.utf8)
+            }
+            probe = await gog.library().first { $0.gameID == .gog(id) }
+        }
+        return probe != nil
+    }
+
+    @discardableResult func sync(_ round: SaveRound) async -> CloudSaves.State { epic ? await legendary.syncSaves(probe, round) : await gog.syncSaves(probe, round) }
+    func play(_ text: String) {
+        if epic { legendary.recordStart(probe) } else { gog.recordStart(probe) }
+        write(text, "Saves/a.sav")
+    }
+    /// An update that brings `files`, after so many seconds.
+    func update(_ files: [String: String] = ["Saves/a.sav": "as it comes"], takes seconds: Double = 0) async -> StoreUpdate {
+        Self.encode([game.path: files], file.appendingPathExtension("update"))
+        Self.encode([seconds], file.appendingPathExtension("takes"))
+        return epic ? await legendary.update(probe, progress: { _ in }) : await gog.update(probe, progress: { _ in })
+    }
+    /// Each call of the store's program for a save takes so long.
+    func line(_ seconds: Double) { Self.encode([seconds], file.appendingPathExtension("line")) }
+
+    func write(_ text: String, _ name: String) {
+        let url = game.appendingPathComponent(name)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(text.utf8).write(to: url)
+    }
+    var here: String { (try? String(contentsOf: game.appendingPathComponent("Saves/a.sav"), encoding: .utf8)) ?? "–" }
+    var there: String { (epic ? MadeUp(file).epic().last?.files["Saves/a.sav"] : MadeUp(file).gog()["saves/a.sav"]) ?? "–" }
+    var copies: [String] {
+        CloudSaveBackup.own(CloudSaveBackup.folders(in: Self.backups), prefix: CloudSaveBackup.prefix(game: "Shop \(id)", store: epic ? "Epic" : "GOG"))
+            .flatMap { MadeUp.list(Self.backups.appendingPathComponent($0, isDirectory: true)) }.map { String(decoding: $0.data, as: UTF8.self) }
+    }
+
+    static func json(_ object: Any, _ url: URL) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONSerialization.data(withJSONObject: object).write(to: url)
+    }
+    private static func encode<T: Encodable>(_ value: T, _ url: URL) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(value).write(to: url)
+    }
+}
+
+extension CloudSyncTest {
+    /// The third check: what an update does to saves in the game's folder, through the stores.
+    @MainActor
+    static func updatesThroughTheStores() async {
+        guard NSHomeDirectory().contains("/cloud-sync-test") else { return check(false, "the stores need a home of their own") }
+
+        // Nothing is noted of the saves yet: 0.4.0 synced last, or every round so far was without a network.
+        for (id, epic) in [("81", false), ("82", false), ("Igel", true)] {
+            guard let shop = await Shop(id, epic: epic, noted: false) else { return check(false, "the game \(id) is in the library") }
+            if id == "81" {
+                shop.write("40 h", "Saves/a.sav")
+                Shop.json(["81/saves": Date().timeIntervalSince1970 - 3600], Engine.supportDir.appendingPathComponent("GOG/saves.json"))
+                await shop.open()
+            } else if id == "82" {
+                shop.online.withLock { $0 = false }
+                await shop.sync(.start)
+            }
+            shop.play("41 h (\(id))")
+            if id == "82" { await shop.sync(.end) }
+            if !epic {
+                shop.online.withLock { $0 = false }
+                let unasked = await shop.update()
+                shop.online.withLock { $0 = true }
+                check(unasked == .skipped(.offline) && shop.here == "41 h (\(id))", "GOG: nobody knows where the saves are, and GOG can't be asked: no update now: \(unasked), \(shop.here)")
+            }
+            let update = await shop.update(), brought = shop.here
+            check(update == .updated && brought == "as it comes" && shop.copies.contains("41 h (\(id))"), "\(epic ? "Epic" : "GOG"): an update before the first sync by this rule (\(id)): the last round is in Backups: \(update), \(brought), \(shop.copies)")
+            if !epic {
+                let start = await shop.sync(.start)
+                check(start == .synced && shop.here == "40 h" && shop.there == "40 h", "GOG: and the start after it brings the cloud's: \(start), \(shop.here), \(shop.there)")
+            }
+        }
+        // No cloud, or saves elsewhere: an update like any other.
+        for (id, epic) in [("83", false), ("Dachs", true)] {
+            guard let shop = await Shop(id, epic: epic, noted: false, saves: "{AppData}/Dachs") else { return check(false, "the game \(id) is in the library") }
+            shop.place.withLock { $0 = nil }
+            shop.play("41 h")
+            let update = await shop.update()
+            check(update == .updated && shop.here == "as it comes" && shop.copies.isEmpty, "\(epic ? "Epic" : "GOG"): no cloud saves in its folder, nothing to copy: \(update), \(shop.copies)")
+        }
+        if let shop = await Shop("Otter", epic: true, noted: false) {
+            try? FileManager.default.removeItem(at: Legendary.configDir.appendingPathComponent("metadata/Otter.json"))
+            shop.play("41 h")
+            let update = await shop.update()
+            check(update == .skipped(.offline) && shop.here == "41 h", "Epic: nothing says where the saves are: no update now: \(update), \(shop.here)")
+        }
+
+        for epic in [false, true] {
+            let store = epic ? "Epic" : "GOG"
+            guard let shop = await Shop(epic ? "Luchs" : "84", epic: epic) else { return check(false, "the game is in the library") }
+            // The round is on its way up when the update begins.
+            await shop.sync(.start)
+            shop.play("41 h")
+            shop.line(0.5)
+            async let round = shop.sync(.end)
+            try? await Task.sleep(for: .seconds(0.2))
+            let update = await shop.update(), end = await round, there = shop.there
+            shop.line(0)
+            let start = await shop.sync(.start)
+            check(update == .updated && end == .synced && there == "41 h" && start == .synced && shop.here == "41 h",
+                  "\(store): an update while the round goes up waits for it: \(update), \(end), \(there), then \(start), \(shop.here)")
+
+            // Hardly any room: enough for the copy, or no update.
+            shop.play("42 h")
+            shop.free.withLock { $0 = 90 << 20 }
+            let full = await shop.update(), stays = shop.here
+            shop.free.withLock { $0 = 900 << 20 }
+            let fits = await shop.update()
+            check(full == .skipped(.noRoom) && stays == "42 h" && fits == .updated && shop.here == "as it comes" && shop.copies.contains("42 h"),
+                  "\(store): 90 MB free, then 900: \(full), \(stays), \(fits), \(shop.copies)")
+            await shop.sync(.start)
+
+            // Called off: the program takes a moment to go, and what it still writes is the update's.
+            let job = Task { await shop.update([:], takes: 30) }
+            try? await Task.sleep(for: .seconds(1.5))
+            job.cancel()
+            let cut = await job.value, before = shop.there
+            try? await Task.sleep(for: .seconds(0.2))
+            shop.write("half an update", "Saves/a.sav")
+            let next = await shop.sync(.start)
+            check(cut == .skipped(.offline) && next == .synced && shop.here == before && shop.there == before, "\(store): an update called off, and a file of it after that: the cloud's comes back: \(cut), \(next), \(shop.here), \(shop.there)")
+            shop.play("43 h")
+            let after = await shop.sync(.end)
+            check(after == .synced && shop.there == "43 h", "\(store): and what is played then goes up: \(after), \(shop.there)")
+        }
+
+        // GOG names another folder now, and the old one is still there: both are copied.
+        if let shop = await Shop("85", epic: false) {
+            await shop.sync(.start)
+            shop.play("41 h, the old folder")
+            shop.place.withLock { $0 = "Save" }
+            await shop.sync(.start)
+            shop.write("42 h, the new folder", "Save/a.sav")
+            let update = await shop.update(["Saves/a.sav": "as it comes", "Save/a.sav": "as it comes"])
+            check(update == .updated && shop.copies.contains("41 h, the old folder") && shop.copies.contains("42 h, the new folder"), "GOG: two folders by one name: \(update), \(shop.copies)")
+        }
     }
 }

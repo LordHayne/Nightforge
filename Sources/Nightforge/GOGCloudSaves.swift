@@ -332,8 +332,11 @@ struct GOGCloudSync: Sendable {
                 note("GOG's saves of \(game) (\(side.location.name)): not uploaded, a file in the cloud has a name this disk can't keep")
                 return nil
             }
-            // One the game has just emptied isn't sent.
-            guard let given, given.names == give else { return nil }
+            // Decided for what was looked at: written to since – by the game, by an update – it is looked at anew next time.
+            guard let given, given.hashes == local.hashes.filter({ give.contains($0.key) }) else {
+                note("GOG's saves of \(game) (\(side.location.name)): not uploaded, they changed meanwhile")
+                return nil
+            }
             return Given(folder: folder, hashes: given.hashes)
         } catch {
             note("GOG's saves of \(game) (\(side.location.name)): not uploaded (\(error.localizedDescription))")

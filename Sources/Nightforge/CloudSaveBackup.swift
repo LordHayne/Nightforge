@@ -7,8 +7,8 @@ import Foundation
 /// where a lost save can be found again.
 ///
 /// One folder per backup, beside the ones a switch between a game's versions leaves (`SaveTransfer.backupFolder`):
-/// `Backups/<Game>-<Store>-cloud-saves-<yyyy-MM-dd-HHmmss>/<save folder>/…`. Only when the saves changed since the
-/// game's last such backup; the last three are kept.
+/// `Backups/<Game>-<Store>-cloud-saves-<yyyy-MM-dd-HHmmss>/<save folder>/…`. Only when none of the game's backups holds
+/// the same saves already; the last three are kept, and up to twenty as long as they take little room.
 enum CloudSaveBackup {
     /// A save folder to copy; `name` is its folder in the backup.
     struct Source: Equatable, Sendable {
@@ -16,6 +16,10 @@ enum CloudSaveBackup {
         let folder: URL
         /// Which of its files are saves, where the folder holds more than those (the game's own folder).
         var filter = SaveFilter()
+        /// The cloud's saves, fetched to be copied: their times come from the fetch, so what is in them tells them apart.
+        var isCloud = false
+
+        static func cloud(_ folder: URL) -> Source { Source(name: "Cloud", folder: folder, isCloud: true) }
     }
 
     /// A save, by what tells a changed one from the one in the last backup.
@@ -29,7 +33,7 @@ enum CloudSaveBackup {
         case saved(URL)
         /// No saves there.
         case nothing
-        /// The saves are the ones of the last backup.
+        /// A backup holds these saves already.
         case unchanged
         /// More than saves take: too much to copy before every start.
         case tooLarge
@@ -47,6 +51,9 @@ enum CloudSaveBackup {
 
     static let marker = "-cloud-saves-"
     static let kept = 3
+    /// More stay as long as they are no more than this and take no more than `largest`, all of them together: an update, a round
+    /// without a network and a folder made anew each leave one, and the only copy of a lost round lies below them.
+    static let mostKept = 20
     /// Beyond this a save folder isn't copied: it would hold the start up and fill the disk three times over.
     static let largest: Int64 = 1 << 30
     static let mostFiles = 10_000
@@ -67,11 +74,22 @@ enum CloudSaveBackup {
         safe(game, fallback: "Game") + "-" + safe(store, fallback: "Store") + marker
     }
 
-    static func stamp(_ date: Date) -> String {
+    static func stamp(_ date: Date) -> String { clock(.current).string(from: date) }
+
+    private static func clock(_ zone: TimeZone) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone
         formatter.dateFormat = "yyyy-MM-dd-HHmmss"
-        return formatter.string(from: date)
+        return formatter
+    }
+
+    /// The next backup's name: its second, or the one after the newest backup's where it wouldn't come after that – two in one
+    /// second, a clock that was ahead, the hour that comes twice in autumn. The oldest go by their names.
+    static func next(_ prefix: String, after last: String?, now: Date) -> String {
+        let name = prefix + stamp(now), even = clock(.gmt)  // no hour in it goes missing or comes twice
+        guard let last, name <= last, let time = even.date(from: String(last.dropFirst(prefix.count))) else { return name }
+        return prefix + even.string(from: time.addingTimeInterval(1))
     }
 
     /// "2026-12-24-190301": nothing else counts as the time in a backup's name.
@@ -89,9 +107,17 @@ enum CloudSaveBackup {
         names.filter { $0.hasPrefix(prefix) && isStamp(String($0.dropFirst(prefix.count))) }.sorted()
     }
 
-    /// The backups that go once there are more than `kept`: the oldest.
-    static func outdated(_ own: [String], kept: Int = CloudSaveBackup.kept) -> [String] {
-        Array(own.sorted().dropLast(max(kept, 0)))
+    /// The backups that go: all but the last `kept`, the `needed` ones, and as many of the others as there is room for, the newest first.
+    static func outdated(_ own: [(name: String, parts: [String])], size: (String) -> Int64) -> [String] {
+        let names = own.map(\.name).sorted()
+        var stay = Set(needed(own)).union(names.suffix(kept)), total = stay.reduce(0) { $0 + size($1) }
+        for name in names.reversed() where !stay.contains(name) && stay.count < mostKept {
+            let more = size(name)
+            guard total + more <= largest else { continue }
+            total += more
+            stay.insert(name)
+        }
+        return names.filter { !stay.contains($0) }
     }
 
     /// The backups that hold a save folder's newest copy, however old they are: three rounds on, a folder that has grown too large
@@ -154,17 +180,39 @@ enum CloudSaveBackup {
         }
     }
 
+    /// Whether a backup holds just these saves.
+    private static func holds(_ backup: URL, _ parts: [Part]) -> Bool {
+        guard Set(folders(in: backup).map { $0.lowercased() }) == Set(parts.map { $0.name.lowercased() }) else { return false }
+        return parts.allSatisfy { part in
+            let copy = backup.appendingPathComponent(part.name, isDirectory: true)
+            guard let files = files(in: copy, most: part.files.count) else { return false }
+            guard part.isCloud else { return same(files, part.files) }
+            return files.count == part.files.count && zip(files, part.files).allSatisfy {
+                $0.path == $1.path && $0.size == $1.size
+                    && FileManager.default.contentsEqual(atPath: copy.appendingPathComponent($0.path).path, andPath: part.folder.appendingPathComponent($1.path).path)
+            }
+        }
+    }
+
     // MARK: - The backup
 
-    /// Copies the saves in `sources` to a new folder in `backups` and takes away this game's backups beyond the last
-    /// three. Changes nothing in a save folder and never throws: whatever comes of it, the sync goes on as before.
+    /// A save folder under its name in the backup.
+    private struct Part {
+        let name: String
+        let folder: URL
+        let files: [File]
+        let isCloud: Bool
+    }
+
+    /// Copies the saves in `sources` to a new folder in `backups` and takes away this game's backups that are `outdated`.
+    /// Changes nothing in a save folder and never throws: whatever comes of it, the sync goes on as before.
     static func run(_ sources: [Source], game: String, store: String, backups: URL, now: Date = Date(),
                     largest: Int64 = CloudSaveBackup.largest, most: Int = mostFiles, reserve: Int64 = CloudSaveBackup.reserve,
                     home: URL = FileManager.default.homeDirectoryForCurrentUser,
                     free: (URL) -> Int64 = { ExternalDrive.free(at: $0) }) -> Outcome {
         let fm = FileManager.default
         // Each save folder under a name of its own in the backup.
-        var parts: [(name: String, folder: URL, files: [File])] = []
+        var parts: [Part] = []
         var total: Int64 = 0
         var left: [String] = []  // too much to copy; the game's other save folders are copied all the same
         for source in sources {
@@ -183,26 +231,23 @@ enum CloudSaveBackup {
                 count += 1
                 name = safe(source.name, fallback: "Saves") + " \(count)"
             }
-            parts.append((name, source.folder.resolvingSymlinksInPath(), found))
+            parts.append(Part(name: name, folder: source.folder.resolvingSymlinksInPath(), files: found, isCloud: source.isCloud))
         }
         guard !parts.isEmpty else { return left.isEmpty ? .nothing : .tooLarge }
 
         let start = prefix(game: game, store: store)
         let before = own(folders(in: backups), prefix: start)
-        if let last = before.last {
-            let lastFolder = backups.appendingPathComponent(last, isDirectory: true)
-            let inLast = folders(in: lastFolder)
-            if Set(inLast.map { $0.lowercased() }) == Set(parts.map { $0.name.lowercased() }),
-               parts.allSatisfy({ part in
-                   (files(in: lastFolder.appendingPathComponent(part.name, isDirectory: true), largest: largest, most: most)).map { same($0, part.files) } == true
-               }) {
-                return .unchanged
+        let name = next(start, after: before.last, now: now)
+        let place = backups.appendingPathComponent(name, isDirectory: true)
+        if let same = before.last(where: { holds(backups.appendingPathComponent($0, isDirectory: true), parts) }) {
+            // An older one is the newest from now on, as a second copy would be: the oldest go first.
+            if same != before.last, (try? fm.moveItem(at: backups.appendingPathComponent(same, isDirectory: true), to: place)) != nil {
+                try? fm.setAttributes([.creationDate: Date()], ofItemAtPath: place.path)
             }
+            return .unchanged
         }
         guard free(backups) >= total + reserve else { return .noRoom }
 
-        let name = start + stamp(now)
-        let place = backups.appendingPathComponent(name, isDirectory: true)
         // Under a hidden name until it is whole: half a backup never counts as one.
         let staging = backups.appendingPathComponent("." + name, isDirectory: true)
         do {
@@ -210,7 +255,7 @@ enum CloudSaveBackup {
             for stale in folders(in: backups, hidden: true) where stale.hasPrefix("." + start) && isStamp(String(stale.dropFirst(start.count + 1))) {
                 try? fm.removeItem(at: backups.appendingPathComponent(stale, isDirectory: true))  // a backup cut off before
             }
-            guard !fm.fileExists(atPath: place.path) else { return .failed("there's a backup of this second already") }
+            guard !fm.fileExists(atPath: place.path) else { return .failed("something else has the name \(name)") }
             for part in parts {
                 let folder = staging.appendingPathComponent(part.name, isDirectory: true)
                 for file in part.files {
@@ -224,9 +269,9 @@ enum CloudSaveBackup {
             try? fm.removeItem(at: staging)
             return .failed(error.localizedDescription)
         }
-        let all = before + [name], stay = Set(needed(all.map { ($0, folders(in: backups.appendingPathComponent($0, isDirectory: true))) }))
-        for old in outdated(all) where !stay.contains(old) {
-            try? fm.removeItem(at: backups.appendingPathComponent(old, isDirectory: true))
+        func copy(_ name: String) -> URL { backups.appendingPathComponent(name, isDirectory: true) }
+        for old in outdated((before + [name]).map { ($0, folders(in: copy($0))) }, size: { (files(in: copy($0), largest: .max, most: .max) ?? []).reduce(0) { $0 + $1.size } }) {
+            try? fm.removeItem(at: copy(old))
         }
         if !left.isEmpty { GameLog.note("\(game): no copy of \(left.joined(separator: ", ")), it holds more than saves take") }
         return .saved(place)

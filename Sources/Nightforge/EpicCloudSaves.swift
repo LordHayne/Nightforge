@@ -237,6 +237,11 @@ struct EpicCloudSync: Sendable {
     private func copy(_ local: SaveFolder, to given: URL, after states: Set<String>) -> URL? {
         do {
             for save in local.saves.values { try ExactCopy.put(folder.appendingPathComponent(save.path), at: save.path, in: given) }
+            // Decided for what was looked at: written to since – by the game, by an update – it is looked at anew next time.
+            guard SaveFolder.read(given, filter: filter)?.hashes == local.hashes else {
+                note("Epic's saves of \(game): not uploaded, they changed meanwhile")
+                return nil
+            }
             try EpicSaves.date(given, after: states)
             return given
         } catch {
@@ -389,5 +394,17 @@ enum EpicSaves {
 
     static func filter(of app: String, in folder: URL = Legendary.configDir) -> SaveFilter {
         (try? Data(contentsOf: folder.appendingPathComponent("metadata/\(app).json"))).map(filter(fromMetadata:)) ?? SaveFilter()
+    }
+
+    /// The save folder in the game's own ("{InstallDir}/Saved"), worked out as legendary does (0.21.1, core.py: get_save_path) for a
+    /// game whose folder it hasn't noted yet: that comes with the first sync. nil when the saves are elsewhere, or there is no cloud.
+    static func folder(fromMetadata json: Data, in game: URL, account: String?) -> URL? {
+        let object = try? JSONSerialization.jsonObject(with: json) as? [String: Any]
+        let attributes = (object?["metadata"] as? [String: Any])?["customAttributes"] as? [String: Any]
+        let parts = ((attributes?["CloudSaveFolder"] as? [String: Any])?["value"] as? String)?.split(whereSeparator: { "/\\".contains($0) }).map(String.init) ?? []
+        guard parts.first?.lowercased() == "{installdir}" else { return nil }
+        let folder = parts.dropFirst().reduce(game) { $0.appendingPathComponent($1.lowercased() == "{epicid}" ? account ?? $1 : $1, isDirectory: true) }.standardizedFileURL
+        // legendary doesn't sync one with a variable it can't fill in.
+        return folder.path.contains("{") || folder.path.contains("%") || !CloudSaveBackup.holds(game, folder) ? nil : folder
     }
 }

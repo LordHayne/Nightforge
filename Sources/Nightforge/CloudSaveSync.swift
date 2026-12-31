@@ -153,12 +153,13 @@ struct CloudSaveRecords: Codable, Equatable {
         (Self.path(saves) + "/").hasPrefix(Self.path(folder) + "/") ? time(game) : nil
     }
 
-    /// The save folders noted of a game that lie in `folder`, by their names at the store.
-    func folders(of game: String, in folder: URL) -> [String: URL] {
-        keys(in: Self.path(folder)).filter { $0.hasPrefix(game + "/") }.reduce(into: [:]) { found, key in
-            guard let end = key.lastIndex(of: "@") else { return }
-            found[String(key[..<end].dropFirst(game.count + 1))] = URL(fileURLWithPath: games[key]!.folder, isDirectory: true)
-        }
+    /// The save folders noted of a game that lie in `folder`, under their names at the store. All of them: where the store moved
+    /// one, two have the same name.
+    func folders(of game: String, in folder: URL) -> [CloudSaveBackup.Source] {
+        keys(in: Self.path(folder)).filter { $0.hasPrefix(game + "/") }.compactMap { key in
+            guard let end = key.lastIndex(of: "@") else { return nil }
+            return CloudSaveBackup.Source(name: String(key[..<end].dropFirst(game.count + 1)), folder: URL(fileURLWithPath: games[key]!.folder, isDirectory: true))
+        }.sorted { ($0.name, $0.folder.path) < ($1.name, $1.folder.path) }
     }
 
     /// A round of a game is with the store. The saves of its other version stay as they are until that one is started.
@@ -228,12 +229,16 @@ extension CloudSaveRecord {
 extension CloudSaveBackup {
     private static var folder: URL { Engine.supportDir.appendingPathComponent("Backups", isDirectory: true) }
 
+    /// What stays free beside the copy before an update: less than before a fetch, as the game waits for its update.
+    static let updateReserve: Int64 = 100 << 20
+
     /// Before an update, which may put a file of its own over a save in the game's folder: the last round may be on this Mac
     /// alone. False when there's no room for the copy. A folder that can't be copied for another reason – it holds more than
     /// saves take – holds no update up: the game would never get one again.
-    static func beforeUpdate(_ sources: [Source], game: String, store: String, backups: URL = folder, reserve: Int64 = CloudSaveBackup.reserve) async -> Bool {
+    static func beforeUpdate(_ sources: [Source], game: String, store: String, backups: URL = folder,
+                             free: @escaping @Sendable (URL) -> Int64 = { ExternalDrive.free(at: $0) }) async -> Bool {
         guard !sources.isEmpty else { return true }
-        let outcome = await Task.detached(priority: .userInitiated) { run(sources, game: game, store: store, backups: backups, reserve: reserve) }.value
+        let outcome = await Task.detached(priority: .userInitiated) { run(sources, game: game, store: store, backups: backups, reserve: updateReserve, free: free) }.value
         if let text = line(outcome, game: game, store: store) { GameLog.note(text) }
         return outcome != .noRoom
     }
@@ -493,14 +498,26 @@ final class SaveTurn: @unchecked Sendable {
 final class SaveSyncs {
     static let shared = SaveSyncs()
     private var running: [String: (task: Task<Void, Never>, turn: SaveTurn)] = [:]
+    /// The games whose files an update changes.
+    private var updating: Set<String> = []
+    /// Since when an update waited for a sync that didn't end, and when it gave up.
+    private var waited: [String: (since: Date, until: Date)] = [:]
 
     var isBusy: Bool { !running.isEmpty }
 
     /// nil when the game's sync before this one still ran after `patience`: a start doesn't wait for a hanging upload, and
     /// two at once would each decide by half the picture. The game starts then, and that sync puts nothing in place any more.
+    /// Nor does one run while an update changes the game's files.
     func run(_ game: String, patience: TimeInterval = 60, _ work: @escaping @MainActor (SaveTurn) async -> CloudSaves.State) async -> CloudSaves.State? {
-        let limit = Date(timeIntervalSinceNow: patience)
-        while let earlier = running[game] {
+        // The update before this start has waited for the same sync: that counts.
+        let before = waited.removeValue(forKey: game).flatMap { $0.until.timeIntervalSinceNow > -5 ? $0.since : nil }
+        let limit = (before ?? Date()).addingTimeInterval(patience)
+        while running[game] != nil || updating.contains(game) {
+            guard let earlier = running[game] else {
+                guard limit.timeIntervalSinceNow > 0, !Task.isCancelled else { return nil }
+                try? await Task.sleep(for: .milliseconds(100))
+                continue
+            }
             earlier.turn.hurry()
             guard await withDeadline(max(limit.timeIntervalSinceNow, 0), { await earlier.task.value }) != nil else {
                 await Engine.offMain { earlier.turn.close() }
@@ -517,6 +534,24 @@ final class SaveSyncs {
             running[game] = (task, turn)
         }
     }
+
+    /// An update is about to change the game's files. It waits for the sync that runs, which would take a file of the update's for
+    /// a save, and the next sync waits for `updateEnds`. False when that one still ran after `patience`: no update now.
+    func updateBegins(_ game: String, patience: TimeInterval = 30) async -> Bool {
+        let since = Date()
+        while running[game] != nil || updating.contains(game) {
+            guard !Task.isCancelled else { return false }
+            guard Date().timeIntervalSince(since) < patience else {
+                waited[game] = (since, Date())
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        updating.insert(game)
+        return true
+    }
+
+    func updateEnds(_ game: String) { updating.remove(game) }
 
     /// The game starts now, whoever let it.
     func gameStarts(_ game: String) { running[game]?.turn.close() }

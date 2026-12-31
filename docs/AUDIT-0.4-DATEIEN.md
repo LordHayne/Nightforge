@@ -104,7 +104,7 @@ Text, keine Frage, kein Schalter; Zeilen nur in `wine.log`.
   (`<Spiel>-saves-…`). Bei GOG alle Speicherorte des Spiels in einer Sicherung.
 - **Wann.** Nur, wenn Dateien da sind und sich seit der letzten solchen Sicherung dieses Spiels etwas geändert hat (Name, Größe,
   Änderungszeit). Im Alltag also eine Sicherung je gespielter Runde, beim nächsten Start.
-- **Wie viele.** Die letzten drei je Spiel und Store. Weggeräumt wird nur, was genau so heißt: Spielname, Store, `-cloud-saves-`
+- **Wie viele.** Die letzten drei je Spiel und Store (seit 30.12. mehr, siehe „Dritte Gegenprüfung“). Weggeräumt wird nur, was genau so heißt: Spielname, Store, `-cloud-saves-`
   und eine Zeit in genau dieser Form, und nur echte Ordner. Die Sicherungen des Wechsels, die anderer Spiele und eigene Ordner
   des Spielers bleiben. Ein Spielname enthält im Ordnernamen nie einen Bindestrich, deshalb kann kein anderes Spiel in dieses
   Muster fallen.
@@ -317,6 +317,18 @@ Der Prüfer fuhr alle alten Fälle und 13.000 zufällige Abläufe ohne Verlust a
 | Epic: ein Stand, der nicht später ist als der letzte in der Cloud | Er bekam einen Namen bis zu einer Stunde in der Zukunft; eine Runde danach am PC mit legendary allein galt als älter | höchstens gut zwei Minuten über dem letzten |
 | Epic: ein Stand kommt zwischen Liste und Holen an | Konflikt mit dem Stand, der gerade geholt wurde | von vorn, mit neuer Liste |
 | Epic: eine leere Datei vom ersten Start ohne Netz | Konflikt, der Stand kam nicht | steht dem Holen nicht im Weg |
+
+### Dritte Gegenprüfung (30.12.): die Kopie vor einem Update
+
+Die Regel selbst hielt 10.000 zufälligen Abläufen stand. Offen war, was um ein Update des Spiels herum geschieht, wenn es eine Datei in den Speicherordner legt. Jeder Fall ist eine feste Prüfung, rot mit `d4898ef7`.
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| Update, bevor Nightforge den Speicherordner vermerkt hat (von 0.4.0 gekommen, bisher nur ohne Netz gespielt; Epic: legendary hat noch keinen `save_path`) | keine Kopie, die letzte Runde war weg | GOG wird vorher gefragt, wo die Stände liegen, bei Epic sagen es die Daten des Spiels. Ist das nicht zu erfahren, startet das Spiel ohne Update |
+| Mehrere Updates oder Runden ohne Netz nacheinander | Nach zwei bis drei Kopien war die einzige einer ersetzten Runde verdrängt | bis zu 20 Kopien je Spiel, zusammen höchstens 1 GB, die letzten drei immer. Was schon als Kopie da ist, wird nicht noch einmal kopiert, sondern gilt als die neueste |
+| Update, während die Runde davor hochgeht | Die mitgelieferte Datei ging über den Stand der Cloud, gemeldet als „gesichert“ | Update und Abgleich eines Spiels warten aufeinander; hochgeladen wird nur, wofür entschieden wurde |
+| Zwei Kopien in derselben Sekunde; zwei Speicherordner mit demselben Namen im Spielordner | die zweite Kopie fehlte | nächste freie Sekunde; beide Ordner werden kopiert |
+| Weniger als 1 GB frei | Jedes „Aktualisieren & spielen“ brach ab, das Spiel startete nicht | Vor einem Update genügen die Kopie und 100 MB. Reicht auch das nicht, startet das Spiel ohne Update und sagt, warum |
 
 ## Richtungsfragen
 

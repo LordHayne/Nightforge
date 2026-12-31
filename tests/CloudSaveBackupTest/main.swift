@@ -1,5 +1,5 @@
 // The copy of a game's saves made before Epic's or GOG's cloud sync fetches (CloudSaveBackup): the first one, saves
-// that didn't change, the fourth that sends the oldest away, folders that aren't its own, a full disk, links, an
+// that didn't change, the one too many that sends the oldest away, folders that aren't its own, a full disk, links, an
 // empty folder, a save that can't be read. All in folders beside the test program. tests/CloudSaveBackupTest/run.sh
 import Foundation
 
@@ -70,7 +70,10 @@ struct CloudSaveBackupTest {
     static func main() async {
         names()
         firstAndUnchanged()
-        fourthSendsTheOldestAway()
+        oneTooManySendsTheOldestAway()
+        theSameAgain()
+        theCloudsByContent()
+        clocks()
         othersStay()
         fullDisk()
         links()
@@ -102,9 +105,15 @@ struct CloudSaveBackupTest {
                       "My Game-Epic-cloud-saves-old", "My Game-Epic-cloud-saves-2026-12-24-190301 copy", ".My Game-Epic-cloud-saves-2026-12-24-190301",
                       "A My Game-Epic-cloud-saves-2026-12-24-190301"]
         check(CloudSaveBackup.own(mine + others, prefix: prefix) == mine.sorted(), "its own, oldest first: \(CloudSaveBackup.own(mine + others, prefix: prefix))")
-        check(CloudSaveBackup.outdated(["d", "a", "c", "b"]) == ["a"], "beyond three the oldest goes")
-        check(CloudSaveBackup.outdated(["a", "b", "c"]).isEmpty && CloudSaveBackup.outdated([]).isEmpty, "three stay")
-        check(CloudSaveBackup.outdated(["a", "b"], kept: -1) == ["a", "b"], "never more than there are")
+        func outdated(_ names: String, large: String = "", size: Int64 = CloudSaveBackup.largest / 4, parts: [String: [String]] = [:]) -> String {
+            CloudSaveBackup.outdated(names.map { (String($0), parts[String($0)] ?? ["saves"]) }) { large.contains($0) ? CloudSaveBackup.largest : size }.joined()
+        }
+        check(outdated("dacbe") == "a", "four that fill the room: beyond them the oldest goes: \(outdated("dacbe"))")
+        check(outdated("abc", large: "abc").isEmpty && outdated("").isEmpty, "three stay, whatever they take")
+        check(outdated("abcd", large: "abcd") == "a" && outdated("abcd", large: "b") == "a", "and nothing beside them that is too much")
+        check(outdated("abcdef", large: "b", size: 1) == "b", "a large one goes before the small ones that are older: \(outdated("abcdef", large: "b", size: 1))")
+        check(outdated("abcdefghijklmnopqrstuvwxyz", size: 1) == "abcdef", "never more than twenty: \(outdated("abcdefghijklmnopqrstuvwxyz", size: 1))")
+        check(outdated("abcdefghijklmnopqrstuvwxyz", size: 1, parts: ["a": ["docs"], "b": ["docs"]]) == "acdefg", "each folder's newest is one of them: \(outdated("abcdefghijklmnopqrstuvwxyz", size: 1, parts: ["a": ["docs"], "b": ["docs"]]))")
         check(CloudSaveBackup.line(.unchanged, game: "My Game", store: "Epic") == nil && CloudSaveBackup.line(.nothing, game: "My Game", store: "Epic") == nil,
               "nothing copied, nothing to say")
         check(CloudSaveBackup.line(.saved(URL(fileURLWithPath: "/x/Backups/My Game-Epic-cloud-saves-2026-12-24-190301")), game: "My Game", store: "Epic")?
@@ -143,23 +152,85 @@ struct CloudSaveBackupTest {
         try! fm.removeItem(at: world.saves.appendingPathComponent("Profile ä/settings.ini"))
         check(world.backUp(minute: 6) == .saved(world.place(minute: 6)), "one save fewer is a change")
 
-        // The same second twice: nothing is written over.
+        // The same second twice: nothing is written over, and both are there, the later one last.
         world.write("slot 3!!", to: world.saves.appendingPathComponent("slot1.sav"), minute: 7)
-        let again = world.backUp(minute: 6)
-        if case .failed = again {} else { check(false, "a backup of the same second isn't written over: \(again)") }
-        check(world.read(world.backups.appendingPathComponent(world.name(minute: 6) + "/My Game/slot1.sav")) == "slot two", "it holds what it held")
+        let again = world.backUp(minute: 6), next = String(world.name(minute: 6).dropLast()) + "2"
+        check(world.name(minute: 6).hasSuffix("1") && again == .saved(world.backups.appendingPathComponent(next, isDirectory: true)), "a second backup in one second takes the next one: \(again)")
+        check(world.read(world.place(minute: 6).appendingPathComponent("My Game/slot1.sav")) == "slot two"
+              && world.read(world.backups.appendingPathComponent(next + "/My Game/slot1.sav")) == "slot 3!!" && world.inBackups.last == next, "each holds its own: \(world.inBackups)")
     }
 
-    static func fourthSendsTheOldestAway() {
+    static func oneTooManySendsTheOldestAway() {
         let world = World()
-        for round in 1...5 {
+        for round in 1...25 {
             world.write("round \(round)", to: world.saves.appendingPathComponent("slot.sav"), minute: round * 10)
             let outcome = world.backUp(minute: round * 10 + 1)
             check(outcome == .saved(world.place(minute: round * 10 + 1)), "backup \(round): \(outcome)")
-            let expected = (max(1, round - 2)...round).map { world.name(minute: $0 * 10 + 1) }
-            check(world.inBackups == expected, "after \(round) backups the last three are there: \(world.inBackups)")
+            let expected = (max(1, round - 19)...round).map { world.name(minute: $0 * 10 + 1) }
+            check(world.inBackups == expected, "after \(round) backups the last twenty are there: \(world.inBackups)")
         }
-        check(world.read(world.backups.appendingPathComponent(world.name(minute: 31) + "/My Game/slot.sav")) == "round 3", "the oldest one kept is the third")
+        check(world.read(world.place(minute: 61).appendingPathComponent("My Game/slot.sav")) == "round 6", "the oldest one kept is the sixth")
+
+        // Large ones: as many as a gigabyte holds.
+        let large = World(), file = large.saves.appendingPathComponent("slot.sav")
+        for round in 1...7 {
+            large.write("round \(round)", to: file)
+            truncate(file.path, 200 << 20)  // it takes nothing on the disk
+            try! fm.setAttributes([.modificationDate: large.began.addingTimeInterval(Double(round) * 600)], ofItemAtPath: file.path)
+            _ = large.backUp(minute: round * 10)
+        }
+        check(large.inBackups == [3, 4, 5, 6, 7].map { large.name(minute: $0 * 10) }, "five of 200 MB, not a sixth: \(large.inBackups)")
+    }
+
+    /// Saves that an older backup holds already: no second copy, and that one goes last from now on.
+    static func theSameAgain() {
+        let world = World(), save = world.saves.appendingPathComponent("slot.sav")
+        for round in 1...3 {
+            world.write("round \(round)", to: save, minute: round)
+            _ = world.backUp(minute: round * 10)
+        }
+        world.write("round 1", to: save, minute: 1)
+        let folder = world.root.appendingPathComponent("made now", isDirectory: true)
+        usleep(20_000)
+        try! fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        usleep(20_000)
+        let again = world.backUp(minute: 40), after = world.inBackups
+        check(again == .unchanged && after == [20, 30, 40].map { world.name(minute: $0) } && world.read(world.place(minute: 40).appendingPathComponent("My Game/slot.sav")) == "round 1",
+              "an older backup holds the same: it is the newest now: \(again), \(after)")
+        // As a new copy would be: made since the folder is there (0.4.0's last round, CloudSaveSync).
+        let copies = CloudSaveBackup.copies(of: "My Game", game: "My Game", store: "Epic", since: [folder], backups: world.backups)
+        check(copies.map { world.read($0.appendingPathComponent("slot.sav")) } == ["round 1"], "and counts as made now: \(copies.map(\.path))")
+        check(world.backUp(minute: 50) == .unchanged && world.inBackups == after, "the newest one stays as it is: \(world.inBackups)")
+        world.write("round 2", to: save, minute: 9)
+        check(world.backUp(minute: 60) == .saved(world.place(minute: 60)), "written again since: another save")
+    }
+
+    /// What comes from the cloud has the time of its fetch, or whatever the computer it came from said.
+    static func theCloudsByContent() {
+        let world = World()
+        func backUp(_ text: String, written: Int, minute: Int) -> CloudSaveBackup.Outcome {
+            world.write(text, to: world.elsewhere.appendingPathComponent("slot.sav"), minute: written)
+            return world.backUp(minute: minute, sources: [.cloud(world.elsewhere)])
+        }
+        check(backUp("40 h", written: 0, minute: 1) == .saved(world.place(minute: 1)), "the cloud's save is copied")
+        check(backUp("40 h", written: 5, minute: 6) == .unchanged, "fetched again, with another time: the same save")
+        check(backUp("41 h", written: 5, minute: 7) == .saved(world.place(minute: 7)), "another one of the same size and time isn't")
+        check(world.read(world.place(minute: 7).appendingPathComponent("Cloud/slot.sav")) == "41 h" && world.inBackups.count == 2, "both are there: \(world.inBackups)")
+    }
+
+    /// The oldest go by their names: a backup made while the clock was ahead, or before the hour that comes twice, isn't the newest for good.
+    static func clocks() {
+        let world = World(), prefix = CloudSaveBackup.prefix(game: "My Game", store: "Epic")
+        for round in 1...22 {
+            world.write("round \(round)", to: world.saves.appendingPathComponent("slot.sav"), minute: round)
+            _ = world.backUp(minute: round == 1 ? 9_000 : round)
+        }
+        check(world.inBackups.count == 20 && world.read(world.backups.appendingPathComponent(world.inBackups.last! + "/My Game/slot.sav")) == "round 22", "a clock that was ahead: the last one is the newest: \(world.inBackups)")
+        let now = world.began
+        check(CloudSaveBackup.next(prefix, after: nil, now: now) == prefix + CloudSaveBackup.stamp(now)
+              && CloudSaveBackup.next(prefix, after: prefix + "2020-01-01-000000", now: now) == prefix + CloudSaveBackup.stamp(now), "else its own second")
+        check(CloudSaveBackup.next(prefix, after: prefix + "2099-10-25-025959", now: now) == prefix + "2099-10-25-030000"
+              && CloudSaveBackup.next(prefix, after: prefix + "2099-12-31-235959", now: now) == prefix + "2100-01-01-000000", "the second after it, over the hour and the year")
     }
 
     static func othersStay() {
@@ -191,7 +262,7 @@ struct CloudSaveBackupTest {
               "a link of that name stays")
         check(world.read(outside.appendingPathComponent("precious.txt")) == "mine", "and so does what it leads to")
         let own = CloudSaveBackup.own(CloudSaveBackup.folders(in: world.backups), prefix: CloudSaveBackup.prefix(game: "My Game", store: "Epic"))
-        check(own == [31, 41, 51].map { world.name(minute: $0) }, "its own last three: \(own)")
+        check(own == [11, 21, 31, 41, 51].map { world.name(minute: $0) }, "its own: \(own)")
     }
 
     static func fullDisk() {
@@ -277,7 +348,7 @@ struct CloudSaveBackupTest {
             let other = kept.root.appendingPathComponent("prefix/other", isDirectory: true)
             kept.write("the only copy", to: kept.saves.appendingPathComponent("a.sav"))
             let sources = [CloudSaveBackup.Source(name: "one", folder: kept.saves), CloudSaveBackup.Source(name: "other", folder: other)]
-            for minute in 1...7 {
+            for minute in 1...25 {
                 kept.write(String(repeating: "r", count: minute), to: other.appendingPathComponent("b.sav"))  // a size of its own each time
                 if minute == 3 {
                     if emptied { try! fm.removeItem(at: kept.saves.appendingPathComponent("a.sav")) } else {
@@ -286,7 +357,7 @@ struct CloudSaveBackupTest {
                 }
                 check(kept.backUp(minute: minute, sources: sources, largest: 50) == .saved(kept.place(minute: minute)), "round \(minute) is copied")
             }
-            check(kept.inBackups == [2, 5, 6, 7].map { kept.name(minute: $0) }, "the last three, and the last with the first folder: \(kept.inBackups)")
+            check(kept.inBackups == ([2] + Array(7...25)).map { kept.name(minute: $0) }, "the last ones, and the last with the first folder: \(kept.inBackups)")
             check(kept.read(kept.place(minute: 2).appendingPathComponent("one/a.sav")) == "the only copy", "its saves are still there (\(emptied ? "emptied" : "too large"))")
         }
         check(CloudSaveBackup.needed([("a", ["x", "y"]), ("b", ["X"]), ("c", ["x"])]) == ["c", "a"], "each folder's newest, by its name in any case")
