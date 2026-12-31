@@ -167,8 +167,10 @@ final class PadFocus: ObservableObject {
     /// `zone`: only between the controls there (an open panel), entering it when the highlight is elsewhere.
     /// Up and down, a list or page that scrolls follows the highlight (`follow`), everywhere but where the caller hands on
     /// to the games itself (`follows: false`: Home, the library's chips above the covers).
+    /// `rows`: each row of such a page in turn (`nextRow`). Not a game's page, whose card beside the buttons isn't between them
+    /// and the page's first button: up from Play it went there, and down again never came back to Play (31.12.2026).
     @discardableResult
-    func move(dx: Int, dy: Int, in window: NSWindow, within zone: PadZone? = nil, follows: Bool = true) -> Bool {
+    func move(dx: Int, dy: Int, in window: NSWindow, within zone: PadZone? = nil, follows: Bool = true, rows: Bool = true) -> Bool {
         let all = entries(in: window, zone: zone)
         guard !all.isEmpty else { return false }
         // One that has nothing to do any more keeps its place: on from there, not from the top again (30.12.2026, after "Clear").
@@ -191,9 +193,9 @@ final class PadFocus: ObservableObject {
             adjust(dx)
             return true
         }
-        if follows, let moved = follow(current, dy: dy, in: window, zone: zone) { return moved }
+        if follows, let moved = follow(current, dy: dy, in: window, zone: zone, rows: rows) { return moved }
         guard let best = nearest(from: current, among: all, dx: dx, dy: dy) else { return false }
-        focused = follows && dy != 0 ? rowByRow(from: current, among: all, dy: dy) ?? best : best
+        focused = follows && rows && dy != 0 ? rowByRow(from: current, among: all, dy: dy) ?? best : best
         return true
     }
 
@@ -218,7 +220,7 @@ final class PadFocus: ObservableObject {
     /// what scrolls follows. Where the next one is far off or isn't there yet (a long text, a form's rows, which are built
     /// as they come into sight), it scrolls on, and the highlight goes to what that brought. nil: nothing more in there that
     /// way, or the control is in nothing that scrolls.
-    private func follow(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in window: NSWindow, zone: PadZone?) -> Bool? {
+    private func follow(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in window: NSWindow, zone: PadZone?, rows: Bool) -> Bool? {
         guard dy != 0, let list = current.item.view.flatMap(PageScroll.around) else { return nil }
         if scrollingOn { return true }
         // Scrolled out of sight with the right stick, and the step goes its way: it comes back first.
@@ -228,7 +230,7 @@ final class PadFocus: ObservableObject {
             arrive(current.id)
             return true
         }
-        let next = near(current, dy: dy, in: list, of: window, zone: zone)
+        let next = near(current, dy: dy, in: list, of: window, zone: zone, rows: rows)
         if PadRules.scrollsFirst(dy: dy, moreThatWay: list.hasMore(down: dy > 0), targetInList: next != nil) {
             list.move(by: CGFloat(dy) * list.visibleHeight * 0.45, animated: true)
             scrollingOn = true
@@ -237,7 +239,7 @@ final class PadFocus: ObservableObject {
                 scrollingOn = false
                 guard focused == current.id, let view = items[current.id]?.view, view.window === window else { return }
                 let now = (id: current.id, item: current.item, frame: view.convert(view.bounds, to: nil))
-                if let next = near(now, dy: dy, in: list, of: window, zone: zone) { arrive(next) }
+                if let next = near(now, dy: dy, in: list, of: window, zone: zone, rows: rows) { arrive(next) }
             }
             return true
         }
@@ -253,13 +255,13 @@ final class PadFocus: ObservableObject {
     }
 
     /// The next control that way in what scrolls: in sight, or no more than about half a view further.
-    private func near(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in list: PageScroll, of window: NSWindow, zone: PadZone?) -> String? {
+    private func near(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in list: PageScroll, of window: NSWindow, zone: PadZone?, rows: Bool) -> String? {
         let inside = items.compactMap { id, item -> (id: String, item: Item, frame: CGRect)? in
             guard item.enabled, zone == nil || item.zone == zone, let view = item.view, view.window === window, view.bounds.width > 0,
                   !view.isHiddenOrHasHiddenAncestor, view.isDescendant(of: list.document) else { return nil }
             return (id, item, view.convert(view.bounds, to: nil))
         }
-        let row = nextRow(from: current.frame, among: inside.filter { $0.id != current.id }, dy: dy)
+        let row = rows ? nextRow(from: current.frame, among: inside.filter { $0.id != current.id }, dy: dy) : []
         guard let next = nearest(from: current, among: row.isEmpty ? inside : row, dx: 0, dy: dy).flatMap({ id in inside.first { $0.id == id } }) else { return nil }
         let gap = abs(next.frame.midY - current.frame.midY) - (next.frame.height + current.frame.height) / 2
         // Not visibleRect: a view that doesn't clip reports the window's part there, wherever it lies itself.

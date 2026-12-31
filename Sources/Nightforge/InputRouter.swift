@@ -1518,7 +1518,7 @@ final class InputRouter {
             // Elsewhere the games have the pad until up from the grid's top row (or a page's first
             // step) enters the buttons; down past the lowest button hands back to the games.
             if focus.focusedItem(in: window) != nil {
-                if !focus.move(dx: step.dx, dy: step.dy, in: window, follows: model.route.isDetail), step.dy != 0 {
+                if !focus.move(dx: step.dx, dy: step.dy, in: window, follows: model.route.isDetail, rows: false), step.dy != 0 {
                     // A game's page goes on down (and back up) past its first and last control, to
                     // what has none: the description, the cards under the screenshots.
                     if model.route.isDetail {

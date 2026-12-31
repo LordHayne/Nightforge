@@ -349,6 +349,44 @@ extension PadFocusTest {
         let down = walk(from: "tab", dy: 1), up = walk(from: "remove", dy: -1)
         check(down == ["manage", "one", "clear", "check", "right", "remove"], "down a page takes each row in turn: \(down)")
         check(up == ["left", "check", "clear", "one", "manage", "tab"], "… and up: \(up)")
+        // A game's page: the card stands beside the buttons, not between them and the page's first one.
+        struct Page: View {
+            let scrolls: Bool
+            var body: some View {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Back").frame(width: 80, height: 30).padFocus("page.back", activate: {})
+                        HStack(alignment: .bottom) {
+                            HStack {
+                                Text("Play").frame(width: 200, height: 60).padFocus("page.play", preferred: true, activate: {})
+                                Text("More").frame(width: 50, height: 50).padFocus("page.more", activate: {})
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing) {
+                                Text("Change").frame(height: 18).padFocus("page.change", activate: {})
+                                Spacer()
+                                Text("Back to Automatic").frame(height: 18).padFocus("page.reset", activate: {})
+                            }
+                            .frame(width: 140, height: 180)
+                        }
+                        .frame(width: 560, height: 260)
+                        if scrolls { Text("Long").frame(width: 500, height: 900) }
+                    }
+                }
+                .frame(width: 600, height: 360)
+            }
+        }
+        for scrolls in [true, false] {
+            window.contentView = NSHostingView(rootView: Page(scrolls: scrolls))
+            wait()
+            for (from, dy, to) in [("play", -1, "back"), ("back", 1, "play")] {
+                focus.focus("page." + from)
+                wait(0.1)
+                focus.move(dx: 0, dy: dy, in: window, rows: false)
+                wait(0.1)
+                check(focus.focused == "page." + to, "a game's page, scrolls \(scrolls): from \(from) to \(to), past the card beside: \(focus.focused ?? "nil")")
+            }
+        }
         // Settings' forms build their rows as they come into sight: the ones further down don't exist yet.
         struct Rows: View {
             var body: some View {
