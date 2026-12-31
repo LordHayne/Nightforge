@@ -407,12 +407,15 @@ struct SaveFolder: Equatable, Sendable {
     }
 
     /// More than Nightforge copies to Backups before a fetch, so it isn't synced either.
-    static func isTooLarge(_ folder: URL, filter: SaveFilter = SaveFilter()) -> Bool { CloudSaveBackup.files(in: folder, filter: filter) == nil }
+    static func isTooLarge(_ folder: URL, filter: SaveFilter = SaveFilter()) -> Bool {
+        var listed = true
+        return CloudSaveBackup.files(in: folder, filter: filter, unlisted: { listed = false }) == nil && listed
+    }
 
     /// Whether all of the cloud's saves were in this folder, as they are: a copy of a folder that 0.4.0 made before a start.
     func held(_ theirs: [String: String]) -> Bool { !theirs.isEmpty && theirs.allSatisfy { saves[$0.key]?.hash == $0.value } }
 
-    /// nil where nothing can be said of it: more than saves take, a save that can't be read, two that differ in case alone.
+    /// nil where nothing can be said of it: more than saves take, a save or a folder that can't be read, two that differ in case alone.
     static func read(_ folder: URL, filter: SaveFilter = SaveFilter()) -> SaveFolder? {
         guard let files = CloudSaveBackup.files(in: folder, filter: filter) else { return nil }
         let base = folder.resolvingSymlinksInPath()

@@ -390,6 +390,10 @@ struct CloudSaveBackupTest {
         check(world.read(world.saves.appendingPathComponent("slot.sav")) == "round 2", "the save folder is as it was")
         chmod(closed, 0o644)
         check(world.backUp(minute: 4) == .saved(world.place(minute: 4)), "next time it works")
+        chmod(world.saves.path, 0o300)
+        let unlisted = world.backUp(minute: 5)
+        chmod(world.saves.path, 0o700)
+        check(unlisted == .tooLarge && !unlisted.isKept, "a folder that can't be listed isn't an empty one: \(unlisted)")
     }
 
     static func severalFolders() {

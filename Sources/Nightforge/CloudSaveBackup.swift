@@ -150,8 +150,10 @@ enum CloudSaveBackup {
     // MARK: - Files
 
     /// The files below `folder` – links are neither followed nor counted: what's behind one isn't in the save folder,
-    /// and a sync that removes a link leaves it alone. nil when there's more than saves take; only what `filter` keeps counts.
-    static func files(in folder: URL, filter: SaveFilter = SaveFilter(), largest: Int64 = CloudSaveBackup.largest, most: Int = mostFiles) -> [File]? {
+    /// and a sync that removes a link leaves it alone. nil when there's more than saves take, and where a folder is there but can't
+    /// be listed (`unlisted` is called then): taken for empty, the cloud's saves would go over the ones in it. Only what `filter` keeps counts.
+    static func files(in folder: URL, filter: SaveFilter = SaveFilter(), largest: Int64 = CloudSaveBackup.largest, most: Int = mostFiles,
+                      unlisted: () -> Void = {}) -> [File]? {
         let fm = FileManager.default
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         var found: [File] = []
@@ -159,7 +161,15 @@ enum CloudSaveBackup {
         // The save folder itself may be reached over a link (a Windows user's folder): it is where the sync works.
         var waiting: [(folder: URL, below: String)] = [(folder.resolvingSymlinksInPath(), "")]
         while let next = waiting.popLast() {
-            for entry in (try? fm.contentsOfDirectory(at: next.folder, includingPropertiesForKeys: Array(keys))) ?? [] {
+            guard let entries = try? fm.contentsOfDirectory(at: next.folder, includingPropertiesForKeys: Array(keys)) else {
+                var info = stat()
+                if stat(next.folder.path, &info) == 0 ? info.st_mode & S_IFMT == S_IFDIR : errno != ENOENT && errno != ENOTDIR {
+                    unlisted()
+                    return nil
+                }
+                continue
+            }
+            for entry in entries {
                 guard let values = try? entry.resourceValues(forKeys: keys), values.isSymbolicLink != true else { continue }
                 let path = next.below + entry.lastPathComponent
                 if values.isDirectory == true {
@@ -283,7 +293,7 @@ enum CloudSaveBackup {
         for old in outdated((before + [name]).map { ($0, folders(in: copy($0))) }, size: { (files(in: copy($0), largest: .max, most: .max) ?? []).reduce(0) { $0 + $1.size } }) {
             try? fm.removeItem(at: copy(old))
         }
-        if !left.isEmpty { GameLog.note("\(game): no copy of \(left.joined(separator: ", ")), it holds more than saves take") }
+        if !left.isEmpty { GameLog.note("\(game): no copy of \(left.joined(separator: ", ")), it can't be read or holds more than saves take") }
         return .saved(place)
     }
 
@@ -306,7 +316,7 @@ enum CloudSaveBackup {
         case .nothing, .unchanged:
             return nil
         case .tooLarge:
-            return "\(game): no copy of the saves before \(store)'s cloud sync – the save folder holds more than saves take"
+            return "\(game): no copy of the saves before \(store)'s cloud sync – the save folder can't be read or holds more than saves take"
         case .noRoom:
             return "\(game): no copy of the saves before \(store)'s cloud sync – the disk is nearly full"
         case .failed(let reason):

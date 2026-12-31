@@ -183,6 +183,35 @@ extension CloudSyncTest {
         check(SaveFolder.key("Sub/Pok\u{e9}mon.SAV") == SaveFolder.key("sub/Poke\u{301}mon.sav"), "one name however it is spelled")
     }
 
+    /// A folder that is there but can't be listed isn't an empty one: the cloud's saves would go over the ones in it, with no copy of those.
+    static func unlisted() async {
+        for epic in [false, true] {
+            for below in ["", "Slots/"] {
+                let world = MadeUp(), mac = Mac(world), other = Mac(world), name = below + "a.sav", store = epic ? "Epic" : "GOG"
+                func sync(_ mac: Mac, _ round: SaveRound) async -> CloudSaves.State { epic ? await mac.epic(round) : await mac.gog(round) }
+                func play(_ mac: Mac, _ text: String) async {
+                    _ = await sync(mac, .start)
+                    world.pass(3600)
+                    mac.write(name, text)
+                }
+                await play(mac, "1 h")
+                _ = await sync(mac, .end)
+                await play(other, "elsewhere, 2 h")
+                _ = await sync(other, .end)
+                mac.write(name, "here, 3 h")
+                let folder = mac.folder.appendingPathComponent(below).path
+                chmod(folder, 0o300)  // written to, but not listed
+                let start = await sync(mac, .start), end = await sync(mac, .end), large = SaveFolder.isTooLarge(mac.folder)
+                chmod(folder, 0o700)
+                let there = epic ? world.epic().last?.files[name] : world.gog()["saves/" + name]
+                check(start == .failed && end == .failed && !large && mac.saves == [name: "here, 3 h"] && there == "elsewhere, 2 h",
+                      "\(store): a folder that can't be listed (“\(below)”) stays as it is, here and there: \(start), \(end), \(mac.saves), \(there ?? "–")")
+                _ = await sync(mac, .start)
+                check(mac.saves[name] == "here, 3 h" || mac.hasInBackups("here, 3 h"), "\(store): and once it can, nothing of it is lost: \(mac.saves)")
+            }
+        }
+    }
+
     /// legendary's folder for one sync: a list with this game and that save folder alone, everything else is the player's own.
     static func staging() {
         let home = Mac(MadeUp()).home, config = home.appendingPathComponent("legendary", isDirectory: true), staged = home.appendingPathComponent("staged", isDirectory: true), fm = FileManager.default
