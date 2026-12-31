@@ -372,12 +372,12 @@ enum GameLog {
             text = text.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
         }
         guard !user.isEmpty else { return text }
-        for name in machineNameList(accounts) {
+        for name in machineNameList(accounts).map(\.precomposedStringWithCanonicalMapping) {
             text = text.replacingOccurrences(of: #"(?i)(?<![\p{L}\p{N}<])"# + NSRegularExpression.escapedPattern(for: name) + #"(?![\p{L}\p{N}>])"#,
                                              with: "<account>", options: .regularExpression)
         }
         // Each part of the name, however the program writes itself ("jane-mod.dll"), not inside another word.
-        for word in fullName.split(separator: " ") where word.count >= 3 {
+        for word in fullName.precomposedStringWithCanonicalMapping.split(separator: " ") where word.count >= 3 {
             text = text.replacingOccurrences(of: #"(?i)(?<![\p{L}<])"# + NSRegularExpression.escapedPattern(for: String(word)) + #"(?![\p{L}>])"#,
                                              with: "<user>", options: .regularExpression)
         }
@@ -396,6 +396,7 @@ enum GameLog {
 
     static func redacted(_ line: String, home: String = NSHomeDirectory(), user: String = NSUserName(),
                          machine: [String] = machineNames) -> String {
+        let line = spelledOut(line), machine = machine.map(\.precomposedStringWithCanonicalMapping)
         var text = home.isEmpty ? line : line.replacingOccurrences(of: home, with: "~")
         for (pattern, template) in drivePatterns {
             text = text.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
@@ -419,6 +420,33 @@ enum GameLog {
                                              with: "<user>", options: .regularExpression)
         }
         return text
+    }
+
+    /// A line with its letters as they are looked for: "ü" as one character, and not as the "\x00fc" Wine writes for it in
+    /// L"…" (include/wine/debug.h) – behind that a drive's or a player's name went on.
+    static func spelledOut(_ line: String) -> String {
+        let text = line.precomposedStringWithCanonicalMapping
+        guard text.contains(#"\x"#) else { return text }
+        let source = Array(text.utf16)
+        var units: [UInt16] = [], at = 0
+        while at < source.count {
+            if source[at] == 0x5C, at + 1 < source.count {
+                if source[at + 1] == 0x5C {  // a backslash of the path's own
+                    units += [0x5C, 0x5C]
+                    at += 2
+                    continue
+                }
+                if source[at + 1] == 0x78, at + 5 < source.count,
+                   let unit = UInt16(String(decoding: source[(at + 2)...(at + 5)], as: UTF16.self), radix: 16), unit >= 0x80 {
+                    units.append(unit)
+                    at += 6
+                    continue
+                }
+            }
+            units.append(source[at])
+            at += 1
+        }
+        return String(decoding: units, as: UTF16.self)
     }
 
     /// Paths that name the Mac's drives and its account's temp folder: an external drive's name up to
