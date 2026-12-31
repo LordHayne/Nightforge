@@ -117,6 +117,18 @@ struct D3DMetalPaceTest {
         let twice: [(fps: Double, seconds: Double)] = [(60, 200), (0, 5), (60, 60), (0, 5), (60, 90)]
         check(play(loading, .d3dmetal, lines(twice)) == 60, "two short pauses in five minutes at 60: still 60")
         check(play(.steam(999_999_926), .d3dmetal, lines(twice.map { ($0.fps * 5 / 6, $0.seconds) })) == 40, "with the same pauses at 50: 40")
+        // Palworld, 31.12.2026: held four times in a minute, which the line tells the longest of. 60 between them, and it came out at 40.
+        func minute(_ fps: Double, slowest: Int, pauses: Int, of program: String = "Game.exe") -> String {
+            String(repeating: "info:  [nightforge] Runs on after a pause: 60 of 131 threads woken (\(program))\n", count: pauses)
+                + "info:  [nightforge-d3dmetal] Game: \(fps) FPS over 60 s, frames 20 ms on average, slowest \(slowest) ms\n"
+        }
+        let often = minute(40.2, slowest: 5027, pauses: 4), steadily = String(repeating: minute(60, slowest: 20, pauses: 0), count: 3)
+        check(play(.steam(999_999_927), .d3dmetal, often + often + steadily) == 60, "several pauses in one minute: it says nothing, still 60")
+        check(play(.steam(999_999_928), .d3dmetal, often + often + steadily.replacingOccurrences(of: "60.0 FPS", with: "50.0 FPS")) == 40, "at 50 beside them: 40")
+        check(FramePacing.logged(in: minute(55, slowest: 5000, pauses: 3, of: "?") + minute(55, slowest: 5000, pauses: 1), programs: ["Game.exe"]).map(\.pauses) == [0, 1],
+              "another program's pauses aren't the game's, and a line's don't count for the next")
+        check(SlowPlay.crawled(in: minute(14, slowest: 9000, pauses: 5), programs: ["Game.exe"]) == nil && SlowPlay.crawled(in: minute(14, slowest: 200, pauses: 0), programs: ["Game.exe"]) != nil,
+              "nor is a game held most of a minute one that crawls")
         // A short look, and a game without lines: with an anti-cheat the library isn't in (D3DMetalPace), so nothing is ever learned.
         check(play(loading, .d3dmetal, lines([(30, 170)])) == 60, "under three full minutes: nothing learned")
         let handsOff = GameID.steam(999_999_924)

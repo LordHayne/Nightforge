@@ -40,6 +40,8 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
 - [ ] (ansehen) **Pause im Overlay:** Verbindungen, auf die ein Windows-Spiel wartete, blieben nach dem Weiterspielen stumm (`wrapper/after-pause.c`, Studie: `docs/STUDIE-SCHNELLFORTSETZEN.md`).
       63 von 63 Läufen ohne Spiel gut, in einem Spiel noch nicht gesehen. Rückweg: `pause.wakeWaits` auf `false`. Die Drossel für Tessellation aus dem 0.5-Stand ist nicht dabei.
 - [ ] (ansehen) **Spielzeit** zählt weder den Schlaf des Macs noch die Pausen im Overlay.
+- [x] **Mehrere Pausen in einer Minute zählten als langsames Spiel** (31.12., Palworld im Nachttest: 60 Bilder zwischen den Pausen, beim nächsten Start auf 40 begrenzt). Die Zeile im Protokoll nennt nur die längste Pause; eine Minute mit mehreren zählt jetzt nicht mehr
+      (`FramePacing.rates`, `SlowPlay.crawled`; Prüfung in `tests/D3DMetalPaceTest`).
 - [ ] (ansehen) **Spiele mit Cheat-Schutz** laufen unter dem Overlay weiter, sie werden nicht mehr angehalten.
 - [ ] (ansehen) **Shader, die kein Spiel mehr braucht**, gehen von selbst: eine alte D3DMetal-Fassung eine Woche nach dem letzten Gebrauch, die Shader eines entfernten Spiels einen Tag, nachdem
       es fehlte. Im Zweifel bleibt alles. `tests/ShaderTidyProbe` zeigt vorher, was gehen würde. „Shader leeren“ vergisst nicht mehr, dass ein Spiel schon gespielt wurde.

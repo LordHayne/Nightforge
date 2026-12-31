@@ -150,7 +150,7 @@ enum LaunchHealth {
     /// the player closed it after 172 s (13.12.2026): such a crash without a report would pass after the first minute while
     /// the player moves the mouse (StillPicture says nothing then). So D3DMetal keeps the curtain's picture and
     /// `drawingWindow`, as before it logged any.
-    static func drewFrames(_ logged: [(layer: String, fps: Double, seconds: Double, slowest: Double)]) -> Bool {
+    static func drewFrames(_ logged: [(layer: String, fps: Double, seconds: Double, slowest: Double, pauses: Int)]) -> Bool {
         logged.contains { $0.fps > 0 && $0.layer != FramePacing.d3dMetal }
     }
 

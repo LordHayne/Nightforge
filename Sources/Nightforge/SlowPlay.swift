@@ -49,7 +49,8 @@ enum SlowPlay {
         var frames = 0.0, played = 0.0
         for period in FramePacing.logged(in: text, programs: programs) {
             // Longer than a line ever takes: the Mac slept, or the game stood behind Nightforge's menu.
-            guard period.seconds <= 120 else { (frames, played) = (0, 0); continue }
+            // Several pauses: the line has the longest only.
+            guard period.seconds <= 120, period.pauses < 2 else { (frames, played) = (0, 0); continue }
             let seconds = period.seconds - (period.slowest >= 1000 ? period.slowest / 1000 : 0)
             guard seconds > 0 else { continue }
             guard (still..<crawl).contains(period.fps * period.seconds / seconds) else { (frames, played) = (0, 0); continue }
