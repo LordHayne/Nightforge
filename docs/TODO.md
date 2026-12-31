@@ -6721,6 +6721,9 @@ der Stand dieses Macs liegt in `Backups/`. Was auf einer Seite fehlt, wird auf d
       Lässt sich der Ordner aus einem anderen Grund nicht kopieren (zu groß, nicht lesbar), läuft das Update mit einer Zeile in `wine.log`: Sonst bekäme das Spiel nie wieder eins.
 - [x] **Dritte Gegenprüfung vom 30.12.:** fünf Lücken rund um diese Kopie geschlossen (Tabelle im Audit). Es gibt sie auch, bevor der Speicherordner vermerkt ist; ist nicht zu erfahren, wo er liegt, startet das Spiel dieses Mal ohne Update.
       Bis zu 20 Kopien je Spiel, zusammen höchstens 1 GB, die letzten drei immer. Update und Abgleich eines Spiels warten aufeinander. Fehlt für die Kopie der Platz (sie selbst und 100 MB), startet das Spiel ohne Update, mit einem Satz dazu.
+      Ein Fall stand hier zu Unrecht als behoben: ein Update, das zwischen dem Ende des Spiels und dem Abgleich beginnt.
+- [x] **Vierte Gegenprüfung vom 31.12.:** acht Lücken geschlossen (Tabelle im Audit). Vor einem Update geht eine offene Runde hoch, das Update wartet darauf höchstens 30 s. Ging sie nie hoch und ersetzt das Update ihren Stand,
+      heißt es „Zwei verschiedene Spielstände“: Die Runde liegt in `Backups/`, der nächste Start holt den Stand der Cloud. GOG wird vor jedem Update nach dem Speicherordner gefragt.
 - [x] Runden, deren Ende Nightforge nicht sah (Einstellung „Beenden“, Absturz, Mac aus, kein Netz), gehen beim nächsten Öffnen oder Start hoch, nach derselben Regel. Ein Start wartet deshalb nicht länger: Der Stand geht neben dem Spiel hoch. Ohne Netz geöffnet heißt es nicht mehr „keine Cloud“.
 - [x] Kosten: GOG vor einem Start ein Aufruf von gogdl wie bisher, bei Neuem in der Cloud einer mehr, der alles holt. Nach einer Runde mit Änderungen Nachsehen, Hochladen und einmal alles zurückholen. Epic: vor einem Start `list-saves`, bei Neuem ein
       Holen; nach einer Runde Liste, Hochladen, Liste, einmal zurückholen. Ohne Änderung bleibt es bei einem Aufruf.

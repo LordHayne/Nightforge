@@ -108,7 +108,7 @@ Text, keine Frage, kein Schalter; Zeilen nur in `wine.log`.
   und eine Zeit in genau dieser Form, und nur echte Ordner. Die Sicherungen des Wechsels, die anderer Spiele und eigene Ordner
   des Spielers bleiben. Ein Spielname enthält im Ordnernamen nie einen Bindestrich, deshalb kann kein anderes Spiel in dieses
   Muster fallen.
-- **Wann nicht.** Speicherordner über 1 GB oder über 10 000 Dateien, weniger als die Sicherung plus 1 GB frei, der Ordner ist
+- **Wann nicht.** Speicherordner über 1 GB oder über 10 000 Dateien, weniger als die Sicherung plus 100 MB frei (bis 31.12. 1 GB), der Ordner ist
   das Home-Verzeichnis oder liegt darüber, oder die Kopie schlägt fehl: keine Sicherung, eine Zeile in `wine.log`, der Abgleich
   läuft wie bisher. Eine halbe Sicherung bleibt nicht liegen (versteckter Name bis zum Schluss).
 - **Verweise.** Im Speicherordner werden sie weder verfolgt noch mitgenommen. Der Speicherordner selbst darf über einen Verweis
@@ -326,9 +326,24 @@ Die Regel selbst hielt 10.000 zufälligen Abläufen stand. Offen war, was um ein
 |---|---|---|
 | Update, bevor Nightforge den Speicherordner vermerkt hat (von 0.4.0 gekommen, bisher nur ohne Netz gespielt; Epic: legendary hat noch keinen `save_path`) | keine Kopie, die letzte Runde war weg | GOG wird vorher gefragt, wo die Stände liegen, bei Epic sagen es die Daten des Spiels. Ist das nicht zu erfahren, startet das Spiel ohne Update |
 | Mehrere Updates oder Runden ohne Netz nacheinander | Nach zwei bis drei Kopien war die einzige einer ersetzten Runde verdrängt | bis zu 20 Kopien je Spiel, zusammen höchstens 1 GB, die letzten drei immer. Was schon als Kopie da ist, wird nicht noch einmal kopiert, sondern gilt als die neueste |
-| Update, während die Runde davor hochgeht | Die mitgelieferte Datei ging über den Stand der Cloud, gemeldet als „gesichert“ | Update und Abgleich eines Spiels warten aufeinander; hochgeladen wird nur, wofür entschieden wurde |
+| Update, während die Runde davor hochgeht | Die mitgelieferte Datei ging über den Stand der Cloud, gemeldet als „gesichert“ | Update und Abgleich eines Spiels warten aufeinander; hochgeladen wird nur, wofür entschieden wurde. Begann das Update **vor** dem Abgleich der Runde, blieb der Fehler; behoben erst am 31.12. (nächste Tabelle) |
 | Zwei Kopien in derselben Sekunde; zwei Speicherordner mit demselben Namen im Spielordner | die zweite Kopie fehlte | nächste freie Sekunde; beide Ordner werden kopiert |
-| Weniger als 1 GB frei | Jedes „Aktualisieren & spielen“ brach ab, das Spiel startete nicht | Vor einem Update genügen die Kopie und 100 MB. Reicht auch das nicht, startet das Spiel ohne Update und sagt, warum |
+| Weniger als 1 GB frei | Jedes „Aktualisieren & spielen“ brach ab, das Spiel startete nicht | Vor einem Update genügen die Kopie und 100 MB. Reicht auch das nicht, startet das Spiel ohne Update und sagt, warum. Das Holen danach verlangte weiter 1 GB; behoben am 31.12. |
+
+### Vierte Gegenprüfung (31.12.): Update und Runde zur selben Zeit
+
+Jeder Fall ist eine feste Prüfung in `tests/CloudSyncTest`, die meisten in `roundsBesideUpdates`. Rot mit `5912a2ad`; die Grenze für den freien Platz und der eigene Satz nach 30 s sind mit der alten Regel in den neuen Quellen gegengeprüft.
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| Das Update beginnt nach dem Spiel, aber vor dem Abgleich der Runde | Die mitgelieferte Datei ging als neuer Stand hoch, gemeldet als „gesichert“; die Runde lag nur in `Backups/` | Eine offene Runde geht zuerst hoch, das Update wartet darauf höchstens 30 s. Klappt es nicht: Kopie, dann Update. Eine mitgelieferte Datei gilt auch nach einer Runde nicht als gespielt. Ersetzt das Update einen Stand, der nie hochging, heißt es „verschiedene Spielstände“, nie „gesichert“ |
+| 100 MB bis 1 GB frei | Das Update lief, das Holen danach nicht: Das Spiel begann mit der mitgelieferten Datei | dieselbe Grenze für beide Kopien: sie selbst und 100 MB |
+| GOG nennt einen anderen Ordner als den vermerkten, oder die andere Fassung liegt im selben Ordner | nur der vermerkte wurde kopiert | GOG wird immer gefragt; vermerkte und genannte Ordner werden kopiert |
+| Der Speicherordner im Spielordner ist eine Verknüpfung nach außen | keine Kopie, und die mitgelieferte Datei ging hoch | Es zählt der Weg mit und ohne aufgelöste Verknüpfungen; kopiert wird der Inhalt am Ziel |
+| GOG antwortet auf die Frage nach dem Ordner mit 404 | Das Spiel bekam nie wieder ein Update | Bei 4xx gelten die Vermerke; ohne Vermerke läuft das Update mit einer Zeile im Protokoll. Keine Antwort, 408, 429 und 5xx: dieses Mal kein Update |
+| Der eigene Abgleich läuft nach 30 s noch | „Ein anderer Download läuft“ beim Start, „nicht erreichbar“ am Knopf | ein eigener Satz |
+| Das Spiel schreibt noch, während seine Runde hochgeht | „noch nicht gesichert“ bis zum nächsten Öffnen oder Start | nach 4 s genau ein zweiter Versuch |
+| Eine verpasste Runde kommt erst nach dem nächsten Start an die Reihe; ein „%“ im Installationspfad bei Epic | Die laufende Runde galt als erledigt; der Speicherordner war nicht zu erfahren | Sie tut dann nichts, und eine Runde, die inzwischen begann, bleibt offen; nur was Epic nennt, wird auf Variablen geprüft |
 
 ## Richtungsfragen
 
