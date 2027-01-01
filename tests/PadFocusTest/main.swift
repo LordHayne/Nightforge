@@ -66,6 +66,26 @@ struct PadFocusTest {
         focus.focus("top.left")
         focus.dropLost()
         check(focus.stands(in: window) && !focus.stands(in: other) && !focus.stands(in: nil), "one in its window stays, and stands only there")
+        // The button just pressed has nothing left to do (30.12.2026, Settings' "Clear"): the bar must drop its A, and the next
+        // step goes on from there instead of starting at the top.
+        focus.focus("play")
+        check(focus.canPress, "A does something on a button")
+        var heard = 0
+        let ear = focus.objectWillChange.sink { heard += 1 }
+        focus.register("play", .init(view: views[3], enabled: false, activate: {}))
+        check(heard == 0 && !focus.canPress, "… not once it's off, and nothing is told in the middle of an update")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        check(heard == 1, "… the bar hears of it a moment later: \(heard)")
+        ear.cancel()
+        focus.move(dx: 1, dy: 0, in: window)
+        check(focus.focused == "options", "on from the button that went off: \(focus.focused ?? "nil")")
+        focus.register("play", .init(view: views[3], enabled: true, activate: { pressed.append("play") }))
+        // Lines that are only read (the report's text, Settings' "No account"): the highlight goes there, the bar names no A.
+        focus.focus("play")
+        focus.register("play", .init(view: views[3], enabled: true, activate: {}, presses: false))
+        check(focus.stands(in: window) && !focus.canPress, "a line that is only read takes the highlight, and A isn't named")
+        focus.register("play", .init(view: views[3], enabled: true, activate: { pressed.append("play") }))
+        focus.focus("top.left")
         // SwiftUI takes a window's views down and calls this in the middle of it: nothing may be published in there, or macOS 26
         // ends the app (GitHub's run of 28.12.2026).
         var told = 0
@@ -81,6 +101,30 @@ struct PadFocusTest {
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         check(focus.focused == "to.come", "the highlight already put elsewhere stays: \(focus.focused ?? "nil")")
         listener.cancel()
+        focus.clear()
+
+        // Console mode's library on a TV: the bar with its pages over the shelves, the chips at the other end of the shelves' row.
+        // Right goes along the row to its end and never up into the bar (the user, 1.1.2027); up does.
+        let library = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1_920, height: 1_080), styleMask: [.borderless], backing: .buffered, defer: false)
+        for (id, x, y, width, zone) in [("bar.home", 200, 1_000, 120, PadZone.top), ("bar.library", 340, 1_000, 150, .top), ("bar.power", 1_800, 1_000, 48, .top),
+                                        ("shelf.installed", 80, 910, 160, nil), ("shelf.all", 260, 906, 150, nil),
+                                        ("chip.store", 1_300, 912, 160, nil), ("chip.sort", 1_480, 912, 190, nil), ("chip.filter", 1_690, 912, 110, nil)] as [(String, CGFloat, CGFloat, CGFloat, PadZone?)] {
+            let view = NSView(frame: NSRect(x: x, y: y, width: width, height: 40))
+            library.contentView!.addSubview(view)
+            views.append(view)
+            focus.register(id, .init(view: view, enabled: true, activate: {}, zone: zone))
+        }
+        func along(_ dx: Int, from start: String) -> [String] {
+            focus.focus(start)
+            var way: [String] = []
+            while way.count < 9, focus.move(dx: dx, dy: 0, in: library, follows: false), let id = focus.focused { way.append(id) }
+            return way
+        }
+        check(along(1, from: "shelf.installed") == ["shelf.all", "chip.store", "chip.sort", "chip.filter"], "right stays in the row: \(along(1, from: "shelf.installed"))")
+        check(along(-1, from: "chip.filter") == ["chip.sort", "chip.store", "shelf.all", "shelf.installed"], "… and left: \(along(-1, from: "chip.filter"))")
+        check(along(1, from: "bar.home") == ["bar.library", "bar.power"], "the bar's own row likewise: \(along(1, from: "bar.home"))")
+        focus.focus("shelf.all")
+        check(focus.move(dx: 0, dy: -1, in: library, follows: false) && focus.focused == "bar.home", "up goes up, to the nearest page: \(focus.focused ?? "nil")")
         focus.clear()
 
         // A dialog: the highlight starts on its default answer (Keep), not on the × at the top.
@@ -292,6 +336,80 @@ extension PadFocusTest {
             focus.move(dx: 0, dy: -1, in: window)
             wait(0.35)
             check(focus.focused == "list.\(row)" && inSight(), "up to row \(row): \(focus.focused ?? "nil")")
+        }
+        // Wide rows and rows with one narrow button at the right edge, as Settings has them (30.12.2026: "Clear" was never reached).
+        struct Mixed: View {
+            var body: some View {
+                Text("Tab").frame(width: 80, height: 30).padFocus("mixed.tab", activate: {})
+                ScrollView(.vertical) {
+                    VStack(spacing: 14) {
+                        HStack { Text("Stores"); Spacer(); Text("Manage").frame(width: 60, height: 30).padFocus("mixed.manage", activate: {}) }.frame(width: 500)
+                        Text("One").frame(width: 500, height: 30).padFocus("mixed.one", activate: {})
+                        HStack { Text("Caches"); Spacer(); Text("Clear").frame(width: 60, height: 30).padFocus("mixed.clear", activate: {}) }.frame(width: 500)
+                        HStack { Text("Updates"); Spacer(); Text("Check").frame(width: 60, height: 30).padFocus("mixed.check", activate: {}) }.frame(width: 500)
+                        HStack {
+                            Text("Left").frame(width: 120, height: 30).padFocus("mixed.left", activate: {})
+                            Spacer()
+                            Text("Right").frame(width: 120, height: 24).padFocus("mixed.right", activate: {})
+                        }.frame(width: 500)
+                        HStack { Text("Remove").frame(width: 200, height: 30).padFocus("mixed.remove", activate: {}); Spacer() }.frame(width: 500)
+                    }
+                    .padding(20)
+                }
+                .frame(width: 600, height: 360)
+            }
+        }
+        window.contentView = NSHostingView(rootView: VStack(spacing: 0) { Mixed() })
+        wait()
+        func walk(from start: String, dy: Int) -> [String] {
+            focus.focus("mixed." + start)
+            return (0..<6).compactMap { _ in
+                let before = focus.focused
+                focus.move(dx: 0, dy: dy, in: window)
+                wait(0.1)
+                return focus.focused == before ? nil : focus.focused.map { String($0.dropFirst(6)) }
+            }
+        }
+        let down = walk(from: "tab", dy: 1), up = walk(from: "remove", dy: -1)
+        check(down == ["manage", "one", "clear", "check", "right", "remove"], "down a page takes each row in turn: \(down)")
+        check(up == ["left", "check", "clear", "one", "manage", "tab"], "… and up: \(up)")
+        // A game's page: the card stands beside the buttons, not between them and the page's first one.
+        struct Page: View {
+            let scrolls: Bool
+            var body: some View {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Back").frame(width: 80, height: 30).padFocus("page.back", activate: {})
+                        HStack(alignment: .bottom) {
+                            HStack {
+                                Text("Play").frame(width: 200, height: 60).padFocus("page.play", preferred: true, activate: {})
+                                Text("More").frame(width: 50, height: 50).padFocus("page.more", activate: {})
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing) {
+                                Text("Change").frame(height: 18).padFocus("page.change", activate: {})
+                                Spacer()
+                                Text("Back to Automatic").frame(height: 18).padFocus("page.reset", activate: {})
+                            }
+                            .frame(width: 140, height: 180)
+                        }
+                        .frame(width: 560, height: 260)
+                        if scrolls { Text("Long").frame(width: 500, height: 900) }
+                    }
+                }
+                .frame(width: 600, height: 360)
+            }
+        }
+        for scrolls in [true, false] {
+            window.contentView = NSHostingView(rootView: Page(scrolls: scrolls))
+            wait()
+            for (from, dy, to) in [("play", -1, "back"), ("back", 1, "play")] {
+                focus.focus("page." + from)
+                wait(0.1)
+                focus.move(dx: 0, dy: dy, in: window, rows: false)
+                wait(0.1)
+                check(focus.focused == "page." + to, "a game's page, scrolls \(scrolls): from \(from) to \(to), past the card beside: \(focus.focused ?? "nil")")
+            }
         }
         // Settings' forms build their rows as they come into sight: the ones further down don't exist yet.
         struct Rows: View {

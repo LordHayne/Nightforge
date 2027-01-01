@@ -29,14 +29,37 @@ und Engine-Stand; die Evidenz hält dasselbe als `known` fest).
 
 ## 2. Stufen
 
-Ein Eintrag gilt für **ein Spiel, eine Fassung (Windows oder Mac) und einen Mac** (Chip und macOS).
+Ein Eintrag gilt für **ein Spiel, eine Fassung (Windows oder Mac) und einen Mac** (Chip und macOS). Ein Beleg von einem
+neuen Mac kommt dazu, er ersetzt den alten nicht (Abschnitt 5, „Was schon in der Liste steht“).
 
 | Stufe | Bedingung in den Daten | Bedeutet |
 |---|---|---|
 | **läuft** | Die Evidenz hat für den Weg ein `worked` – das ist `LaunchHealth.verdict`: gemessene Frames oder 180 s mit Bild – oder einen Start mit `known: true` (der Weg war schon bestätigt, bevor die Aufzeichnung am 9.11.2026 begann). Und: Kein späterer Start desselben Wegs war wieder unbestätigt. | Nightforge startet das Spiel auf Automatik, es zeichnet, und Nightforge selbst hält den Weg für bewährt. |
-| **startet** | Kein bestätigter Weg, aber ein Bild: Ein Spieletest-Lauf des Spiels endete mit `picture`, oder die Evidenz hat ein `ended` mit `picture: true`. Es zählt das jüngste Bild, mit seinem Datum. | Es kam ins Bild. Ob es dabei bleibt, ist nicht belegt. |
+| **startet** | Kein bestätigter Weg, aber ein Bild: Ein Spieletest-Lauf des Spiels endete mit `picture`, oder die Evidenz hat ein `ended` mit `picture: true` – und das Spiel stürzte nicht binnen 30 s danach ab (unten). Es zählt das jüngste Bild, mit seinem Datum. | Es kam ins Bild. Ob es dabei bleibt, ist nicht belegt. |
 | **Anti-Cheat** | Der jüngste Spieletest hat es mit `antiCheat` übersprungen. | Nightforge startet es nicht. Mehr sagt die Liste dazu nicht. |
-| *versucht, bisher ohne Bild* | Starts oder Läufe ohne Bild. | Gehört nicht zur Liste. Steht in `LAEUFT.md` unten, damit die Liste nicht nur Erfolge zeigt; die Landingpage lässt es weg. |
+| *versucht, startet bisher nicht* (`kein-bild`) | Mindestens ein Start hatte seine Chance und brachte kein Bild, oder das Spiel stürzte binnen 30 s nach dem ersten Bild ab. Und: Kein Start brachte eines, das blieb. | Gehört nicht zur Liste. Steht in `LAEUFT.md` unten, damit die Liste nicht nur Erfolge zeigt; die Landingpage lässt es weg. |
+| *ohne Ergebnis* (`unsettled`, kein Eintrag) | Es gab nur Starts, die nichts über das Spiel sagen (unten). | Kein Beleg für und keiner gegen das Spiel. Steht in `LAEUFT.md` ganz unten, damit nichts still verschwindet. |
+
+### Wann ein Start zählt (seit dem 30.12.)
+
+| Der Start | gilt als |
+|---|---|
+| endete im Spieletest mit `hang`, `noWindow`, `crash` oder `noStart`; in der Evidenz mit `failed`, `gaveUp` oder einem `ended` ohne Bild, das das Spiel selbst herbeiführte („ended before it counted as working“, „ended in its first seconds without a picture“, „the game never started“) | **kein Bild** |
+| stürzte höchstens 30 s nach dem ersten Bild ab | **kein Bild**, mit dem Zusatz „stürzte binnen N s nach dem ersten Bild ab“ (`crashedAfterPicture`) |
+| wurde übersprungen (`skipped`) | nichts, er fand nicht statt |
+| wartete auf eine Antwort (`needsPlayer`), blieb an einem Fenster vor dem Spiel stehen (`dialog`, `startWindow`), endete mit dem Launcher eines anderen Anbieters („its launcher ended without starting it“), wurde vor dem Bild beendet oder abgebrochen, oder sein Ausgang ist nicht aufgezeichnet | **ohne Ergebnis** |
+
+- **Der Absturz nach dem Bild** kommt aus `secondsToCrash` des Spieletests, aus dem Grund in der Evidenz („crash report after
+  its first picture“, „crashed right after its first picture“) oder, bei Berichten bis zum 30.12.2026, aus beidem zusammen: Der
+  Bericht nennt Wines Zeile „wine: Unhandled …“ und `crashed`, der Start dazu endete laut Evidenz von selbst gleich nach dem Bild
+  (so SOMA). Die 30 s sind dieselben wie in der App (`PictureCrash.soon`); die belegten Abstürze kamen nach 0 bis 21 s.
+- **Lauf und Start gehören zusammen:** Der Start, den die Evidenz bis zu 60 s nach dem Beginn eines Spieletests nennt, ist der des
+  Laufs und zählt nicht doppelt. Beendet der Test ein hängendes Spiel, steht in der Evidenz „quit by the player“; dann gilt das
+  Wort des Laufs.
+- **Probebauten zählen nicht:** Trägt ein Teil der Engine eine Version auf `-test` (`scripts/build-kosmickrisp.sh`), bleiben der
+  Lauf, der Start und was daraus wurde ganz draußen, auch als „aktueller Build“. Diese Engine hat sonst niemand.
+- **Beispiele vom 30.12.:** Batman: Arkham Asylum und Dying Light galten einen Probelauf lang als „kein Bild“. Beide standen am
+  24.12. an einem kleinen Fenster mit einer Frage (`dialog`); Batman hatte der Spieler am 12.12. zweimal vor dem Bild selbst beendet.
 
 Zu jeder Stufe gehört, **wie** sie erreicht wurde:
 
@@ -57,7 +80,8 @@ Zu jeder Stufe gehört, **wie** sie erreicht wurde:
   lief – mit Bild, ohne Bild oder „noch nichts“. Das ist die Angabe für „läuft auf dem aktuellen Stand“; die Stufe und
   die Messwerte hängen nicht daran.
 - **Spieletest-Quote** („Bild in 3 von 5“): alle Läufe, in denen das Spiel wirklich gestartet wurde. Sie steht auch bei
-  „läuft“: Ein bestätigter Weg mit „Bild in 1 von 7“ ist ein ehrlicher Eintrag, kein glatter.
+  „läuft“, auch wenn sie bei einem bestätigten Weg „Bild in 1 von 7“ heißt. Läufe ohne Ergebnis zählen nicht mit, ein Absturz
+  gleich nach dem Bild zählt als Lauf ohne Bild.
 
 ### Was nie zählt
 
@@ -431,7 +455,20 @@ Ohne Argumente liest er die Evidenz, alle Spieletest-Berichte, die beiden Protok
 `abhakliste.json` und `ABHAKLISTE.md` nach `docs/laeuft/`. Mit `--evidence DATEI` und `--log DATEI` (beide mehrfach
 möglich), `--names DATEI`, `--out ORDNER`, `--since ZEITPUNKT` und Berichten oder Ordnern als Argumenten geht es auch
 anders. `--no-stock` liest keinen Bestand und schreibt keine Abhakliste (für Daten anderer Macs), `--no-log` liest
-kein Protokoll.
+kein Protokoll. `--keep DATEI` nennt die vorhandene Liste, deren Belege bleiben (Standard: `docs/laeuft/laeuft.json`),
+`--no-keep` baut nur aus den Aufzeichnungen.
+
+- **Was schon in der Liste steht, bleibt** (seit dem 30.12.): Die Aufzeichnungen liegen auf dem Mac, auf dem gespielt wurde. Ein
+  Neubau auf einem anderen Mac kennt sie nicht und verlor bis dahin alles, was nur dort belegt war (Probelauf 30.12.: zehn
+  Spiele). Jetzt übernimmt der Generator jeden Eintrag der vorhandenen Liste unverändert, mit Chip, macOS, Datum und Zahlen,
+  und schreibt an den Eintrag, bis wann jene Liste reichte (`kept`; `sources.keptEntries` zählt sie). `LAEUFT.md` sagt es am
+  Abschnitt des Macs. Ein neuer Beleg von einem anderen Chip oder macOS steht daneben, auch wenn er schlechter ausfällt.
+  Neu beurteilt wird ein alter Eintrag nur, wenn die Aufzeichnung, auf der er steht, noch da ist: Dann gelten die Regeln von
+  heute. Fehlt sie und hat derselbe Mac inzwischen einen mindestens so guten Beleg, tritt der neue an die Stelle.
+  Ein alter Eintrag ohne Bild, dessen letzter Lauf an einem Fenster hing, kommt unter „ohne Ergebnis“ (GTA V Enhanced).
+  Ein zweiter Lauf über das eigene Ergebnis ändert nichts. Eine vorhandene Liste, die der Generator nicht lesen kann, bricht
+  den Lauf ab, statt überschrieben zu werden.
+- **Die Abhakliste** übernimmt nichts: Sie sagt, was auf diesem Mac geladen ist und was hier von ihm belegt ist.
 
 - **Spielsitzungen:** aus den Protokollen, nach Abschnitt 3 („Messen beim Spielen“). Aus dem Protokoll gehen nur
   Zahlen und der Name des Spiels weiter, wie ihn die Startzeile nennt. Eine Sitzung gehört zu dem Spiel, dessen Start
@@ -461,10 +498,11 @@ kein Protokoll.
 - **Datenschutz:** In die Liste gehen nur feste Felder – keine Notizen, Fehlerzeilen oder Gründe aus den Berichten.
   Vor dem Schreiben prüft der Generator beide Dateien auf Home-Ordner, Kontonamen und Laufwerke und schreibt sonst
   nichts. Was drinsteht: Spielnamen und Laden-IDs der getesteten Spiele, Chip, macOS, Wege, Zahlen, Tage.
-- **Format:** `laeuft.json` hat `formatVersion: 1`, `dataUntil`, `sources` und `entries`. Je Eintrag: `key`, `store`,
+- **Format:** `laeuft.json` hat `formatVersion: 1`, `dataUntil`, `sources`, `entries` und `unsettled` (Starts ohne Ergebnis:
+  Spiel, Mac, Zahl der Starts, der letzte und warum, als Code in `why`). Je Eintrag: `key`, `store`,
   `storeID`, `name`, `platform`, `mac`, `level` (`laeuft`, `startet`, `anti-cheat`, `kein-bild`), `way`, `antiCheat`
   (wahr, falsch oder `null` für „nicht aufgezeichnet“), `confirmed` (mit `nightforge`, `built` und `parts` des Starts,
-  wo die Zeile sie nennt), `withdrawn`, `seen`, `noPictureSince`, `evidence`, `gameTest`, `gameEngine`, `measured`,
+  wo die Zeile sie nennt), `withdrawn`, `seen`, `noPictureSince`, `crashedAfterPicture`, `kept`, `evidence`, `gameTest`, `gameEngine`, `measured`,
   `played` (seit dem 15.11.: `at`, `way`, `fps` mit `source: play` und `logged`, `why`, `playedSeconds`, `skipped`,
   `cutEnd`, `limitState`, `frameLimit`, `refreshRate`, `metalFX`, `throttled`, `onBattery`, `lowPower`, `loadLow`,
   `nightforge`, `built`, `engine`, `public`, `notPublic`), `onCurrentBuild`, `notes`; dazu oben `currentBuilds` je Mac

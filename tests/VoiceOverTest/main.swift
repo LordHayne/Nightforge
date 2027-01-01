@@ -184,6 +184,9 @@ let drawingWords = ["gefüllt", "kreis", "rechteck", "pfeil", "häkchen", "warnd
         await look(MoveSheet(game: game, targets: [MoveTarget(choice: nil, macFree: 500_000_000_000, needed: 1)]).environmentObject(model), "move")
         await look(SaveChoiceSheet(choice: LibraryModel.SaveChoice(game: game, from: .mac, newer: SaveTransfer.Newer(theirs: Date(), ours: Date(timeIntervalSinceNow: -9_000)))).environmentObject(model), "saves")
         await look(SessionSummarySheet(summary: SessionSummary(game: game, minutes: 42, totalBefore: 100)).environmentObject(model), "summary")
+        await look(SessionSummarySheet(summary: SessionSummary(game: game, minutes: 42, totalBefore: 100, question: .firstRound)).environmentObject(model), "first round")
+        await look(SessionSummarySheet(summary: SessionSummary(game: game, minutes: 42, totalBefore: 100, question: .crashed)).environmentObject(model), "crashed")
+        await look(RateSheet(game: game).environmentObject(model), "rate")
         await look(D3DMetalSheet(opened: D3DMetalDialog(licenseAccepted: false, downloadable: true)).environmentObject(model), "d3dmetal")
         await look(BattleNetInstallSheet().environmentObject(model), "battlenet")
     }

@@ -6,12 +6,14 @@ struct SetupView: View {
     @ObservedObject var setup: SetupModel
     /// Steam for Mac, which gets ready alongside and signs in right after the library is known.
     @ObservedObject var macSteam: MacSteamPrep
+    /// Steam for Mac's games are there already: the welcome can be skipped.
+    var hasGames = false
 
     var body: some View {
         Group {
             switch setup.stage {
             case .welcome:
-                WelcomePage(setup: setup)
+                WelcomePage(setup: setup, hasGames: hasGames)
             case .checklist:
                 ChecklistPage(setup: setup, macSteam: macSteam)
             case .launchers:
@@ -29,6 +31,7 @@ struct SetupView: View {
 
 private struct WelcomePage: View {
     @ObservedObject var setup: SetupModel
+    let hasGames: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
@@ -45,8 +48,8 @@ private struct WelcomePage: View {
             }
             HStack(spacing: 14) {
                 SetupButton(title: L10n.t("Let's Go"), symbol: "arrow.right", preferred: true) { setup.begin() }
-                if setup.isReplay {
-                    SkipButton { setup.close() }
+                if setup.isReplay || hasGames {
+                    SkipButton { setup.skipWelcome() }
                 }
             }
         }

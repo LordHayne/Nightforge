@@ -18,6 +18,12 @@ enum PlayPermit {
         static let direct = Allows(rawValue: 16)
         /// D3DMetal's word on the graphics memory put right (wrapper/d3dmetal-memory.m).
         static let memory = Allows(rawValue: 32)
+        /// The waits the overlay's pause left asleep, woken once the game runs on (wrapper/after-pause.c).
+        static let resume = Allows(rawValue: 128)
+        /// A full screen of the game's own keeps the screen's sharp picture (wrapper/sharp-picture.c).
+        static let sharp = Allows(rawValue: 256)
+        /// … but a faster picture goes before it: the player wants every frame.
+        static let rate = Allows(rawValue: 512)
     }
 
     static let name = "play-permit"
@@ -34,6 +40,14 @@ enum PlayPermit {
     /// game of 36 GB on a Mac with 24, and of a usage that begins at 0 again past 4 GB (25.12.2026).
     static let memoryKey = "d3dmetal.memory"
 
+    /// On for every game unless set to false: the way out, and the run without it for a comparison. A connection a game was
+    /// waiting on stayed silent for good after a pause (30.12.2026, docs/STUDIE-SCHNELLFORTSETZEN.md).
+    static let resumeKey = "pause.wakeWaits"
+
+    /// On for every game unless set to false: the way out should a game's own full screen come out wrong. Dishonored 2 took the TV
+    /// from 4K to 1080p as it started (1.1.2027).
+    static let sharpKey = "picture.keepSharp"
+
     /// Measuring frames while a game is played: not in the finished build, not even the switch's name (as
     /// GameTest.measuresPlay; the user, 15.11.2026).
     #if !NIGHTFORGE_RELEASE
@@ -43,10 +57,14 @@ enum PlayPermit {
     static let lookKey = "gameTest.directLook"
     #endif
 
-    static func allows(defaults: UserDefaults = .standard) -> Allows {
+    /// `retina`: Wine's Retina mode for the start. There a game's 1920 × 1080 is a quarter of the 4K page, not the same size.
+    /// `everyFrame`: the player's own choice is no limit, or one past the screen's rate (`wantsEveryFrame`).
+    static func allows(retina: Bool, everyFrame: Bool = false, defaults: UserDefaults = .standard) -> Allows {
         var allows: Allows = .display
         if defaults.object(forKey: blueFirstKey) as? Bool ?? true { allows.insert(.direct) }
         if defaults.object(forKey: memoryKey) as? Bool ?? true { allows.insert(.memory) }
+        if defaults.object(forKey: resumeKey) as? Bool ?? true { allows.insert(.resume) }
+        if !retina, defaults.object(forKey: sharpKey) as? Bool ?? true { allows.formUnion(everyFrame ? [.sharp, .rate] : .sharp) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
         #if !NIGHTFORGE_RELEASE
         if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
@@ -55,9 +73,13 @@ enum PlayPermit {
         return allows
     }
 
+    /// `limit`: the one the player chose, 0 for none, nil where Nightforge chooses. It goes by the screen's rate at the start, so
+    /// a faster picture would bring such a game nothing.
+    static func wantsEveryFrame(limit: Int?, refreshRate: Int) -> Bool { limit.map { $0 == 0 || $0 > refreshRate } ?? false }
+
     /// Before every start of a Windows game in Nightforge's prefix: the permit for this one, or none.
-    static func prepare(installDir: URL, handsOff: Bool, allows: Allows? = nil, file: URL = permitFile) {
-        D3DMetalPace.prepare(limit: (allows ?? Self.allows()).rawValue, installDir: installDir, handsOff: handsOff, d3dMetal: true, file: file)
+    static func prepare(installDir: URL, handsOff: Bool, allows: Allows, file: URL = permitFile) {
+        D3DMetalPace.prepare(limit: allows.rawValue, installDir: installDir, handsOff: handsOff, d3dMetal: true, file: file)
     }
 
     /// With the frame limit's: at Nightforge's start and once the games it started have ended.

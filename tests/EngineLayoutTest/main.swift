@@ -247,6 +247,47 @@ struct EngineLayoutTest {
         check(Engine.steamEngineStep(held: held, session: newer, gameRunning: false) == .endSessionThenHeld(newer), "no game there: that session ends first")
     }
 
+    /// The Mac's folders in a prefix. `users`: its Windows users' folder, "thomas" and the link "crossover" in it.
+    static func macFolders(users: URL) {
+        let prefix = users.deletingLastPathComponent().deletingLastPathComponent()
+        let work = prefix.deletingLastPathComponent()
+        // The user's Desktop is a folder, with winecx' link to the Mac's in it; Documents is a link itself.
+        let mac = work.appendingPathComponent("mac", isDirectory: true), user = users.appendingPathComponent("thomas", isDirectory: true)
+        for name in ["Desktop", "Documents"] {
+            try? fm.createDirectory(at: mac.appendingPathComponent(name), withIntermediateDirectories: true)
+            try? Data("the player's".utf8).write(to: mac.appendingPathComponent("\(name)/a file"))
+        }
+        let desktop = user.appendingPathComponent("Desktop"), macLink = desktop.appendingPathComponent("My Mac Desktop")
+        try? fm.createDirectory(at: desktop, withIntermediateDirectories: true)
+        try? fm.createSymbolicLink(atPath: macLink.path, withDestinationPath: mac.appendingPathComponent("Desktop").path)
+        try? fm.createSymbolicLink(atPath: user.appendingPathComponent("Documents").path, withDestinationPath: mac.appendingPathComponent("Documents").path)
+        try? Data("a shortcut".utf8).write(to: desktop.appendingPathComponent("Some Launcher.lnk"))
+        // A user folder that is a link out of the prefix, and in it the same name: nothing of that is Wine's.
+        let other = work.appendingPathComponent("other/Desktop", isDirectory: true)
+        try? fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try? fm.createSymbolicLink(atPath: other.appendingPathComponent("My Mac Desktop").path, withDestinationPath: mac.appendingPathComponent("Desktop").path)
+        try? fm.createSymbolicLink(at: users.appendingPathComponent("elsewhere"), withDestinationURL: other.deletingLastPathComponent())
+        // And one with a file of its own by that name.
+        let file = users.appendingPathComponent("Public/Desktop/My Mac Desktop")
+        try? fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data("no link".utf8).write(to: file)
+        func isLink(_ url: URL) -> Bool { (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil }
+        check(isLink(macLink) && isLink(user.appendingPathComponent("Documents")), "both links are laid out")
+        for round in ["once", "again"] {
+            Engine.detachUserFolders(in: prefix)
+            check(!isLink(macLink) && (try? fm.contentsOfDirectory(atPath: desktop.path)) == ["Some Launcher.lnk"],
+                  "\(round): the link to the Mac's Desktop is gone, what else lies there stays")
+            check(!isLink(user.appendingPathComponent("Documents"))
+                  && (try? fm.contentsOfDirectory(atPath: user.appendingPathComponent("Documents").path)) == [], "\(round): Documents is a folder of the prefix")
+            for name in ["Desktop", "Documents"] {
+                check((try? String(contentsOf: mac.appendingPathComponent("\(name)/a file"), encoding: .utf8)) == "the player's",
+                      "\(round): the Mac's own \(name) is as it was")
+            }
+            check(isLink(other.appendingPathComponent("My Mac Desktop")), "\(round): nothing is taken away through a link out of the prefix")
+            check((try? String(contentsOf: file, encoding: .utf8)) == "no link", "\(round): a file by that name stays")
+        }
+    }
+
     static func main() {
         TestDefaults.useWorkFolder()
         folderNames()
@@ -790,6 +831,8 @@ struct EngineLayoutTest {
               "crossover points at the existing user folder")
         Engine.linkCrossOverProfile(users: users, userName: "thomas")
         check((try? fm.destinationOfSymbolicLink(atPath: users.appendingPathComponent("crossover").path)) == "thomas", "repeating is harmless")
+
+        macFolders(users: users)
 
         // MARK: AVX
         // GameLog's file lies in Application Support: only ever in the test's own home (run.sh).
@@ -1480,6 +1523,16 @@ struct EngineLayoutTest {
 
         // Grown past 8 MB: the next Steam starts a fresh log and keeps the last one beside it.
         if let handle = FileHandle(forWritingAtPath: GameLog.url.path) { try? handle.truncate(atOffset: 8_000_001); try? handle.close() }
+        // Not while a Steam writes to it: its games would write on in the old one, where nobody looks.
+        let running = Process(), end = Pipe()
+        running.executableURL = URL(fileURLWithPath: "/bin/cat")
+        running.standardInput = end
+        running.standardOutput = FileHandle(forWritingAtPath: GameLog.url.path)
+        try? running.run()
+        try? GameLog.handleForSteam()?.close()
+        check(running.isRunning && GameLog.mark() == 8_000_001 && !FileManager.default.fileExists(atPath: GameLog.previous.path), "a Steam that runs keeps its log")
+        try? end.fileHandleForWriting.close()
+        running.waitUntilExit()
         let fresh = GameLog.handleForSteam()
         try? fresh?.close()
         let previous = GameLog.url.deletingLastPathComponent().appendingPathComponent("wine.previous.log")

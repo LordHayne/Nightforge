@@ -49,7 +49,8 @@ enum SlowPlay {
         var frames = 0.0, played = 0.0
         for period in FramePacing.logged(in: text, programs: programs) {
             // Longer than a line ever takes: the Mac slept, or the game stood behind Nightforge's menu.
-            guard period.seconds <= 120 else { (frames, played) = (0, 0); continue }
+            // Several pauses: the line has the longest only.
+            guard period.seconds <= 120, period.pauses < 2 else { (frames, played) = (0, 0); continue }
             let seconds = period.seconds - (period.slowest >= 1000 ? period.slowest / 1000 : 0)
             guard seconds > 0 else { continue }
             guard (still..<crawl).contains(period.fps * period.seconds / seconds) else { (frames, played) = (0, 0); continue }
@@ -60,9 +61,16 @@ enum SlowPlay {
         return nil
     }
 
-    /// Written to the log when the Mac gets hot or goes into Low Power Mode while a game runs: from there on it is the Mac
-    /// that is slow. The minutes before still count – the scenes that heat it up are the ones this is about.
-    static let heldNote = "The Mac holds back from here on (hot, or Low Power Mode): slow play isn't counted any more"
+    /// Written to the log when the Mac gets hot, goes on battery or into Low Power Mode while a game runs: from there on it is the
+    /// Mac that is slow. The minutes before still count – the scenes that heat it up are the ones this is about.
+    static let heldNote = held + " (hot, on battery or in Low Power Mode): slow play isn't counted any more"
+    /// What every version's note begins with: the session read after an update is the version before's.
+    private static let held = "The Mac holds back from here on"
+
+    /// A session's log up to where the Mac holds back (`heldNote`), all of it if it never does.
+    static func beforeHeld(_ text: String) -> String {
+        text.range(of: held).map { String(text[..<$0.lowerBound]) } ?? text
+    }
 
     private static func sessionKey(_ game: GameID) -> String { "slowPlay.session.\(game.key)" }
     private static func slowKey(_ game: GameID) -> String { "slowPlay.slow.\(game.key)" }
@@ -82,8 +90,7 @@ enum SlowPlay {
         guard let session = defaults.data(forKey: sessionKey(game)).flatMap({ try? JSONDecoder().decode(Session.self, from: $0) }) else { return }
         defaults.removeObject(forKey: sessionKey(game))
         guard !session.held, session.limit > 0 else { return }
-        let text = log?(session.mark) ?? GameLog.session(since: session.mark, file: session.log)
-        let free = text.range(of: heldNote).map { String(text[..<$0.lowerBound]) } ?? text
+        let free = beforeHeld(log?(session.mark) ?? GameLog.session(since: session.mark, file: session.log))
         let programs = Set(Engine.executables(in: installDir))
         let rates = FramePacing.rates(in: free, programs: programs)
         guard let from = slowFrom(rates: rates, limit: session.limit) else {

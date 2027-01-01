@@ -33,6 +33,8 @@ clang -arch x86_64 -mmacosx-version-min=11.0 -fobjc-arc -framework AppKit -Wall 
   -o "$WORK/nightforge-dock-probe" tests/SteamBackgroundTest/dock-probe.m
 dock_probe() { (DYLD_INSERT_LIBRARIES="$WORK/hide-steam-dock.dylib" exec -a 'C:\Games\Hades\Hades.exe' "$WORK/nightforge-dock-probe" "$1") > "$WORK/dock-$1"; }
 dock_probe ends & dock_probe again & dock_probe closes &
+# Wine's desktop asks for the Dock as a game's full screen ends: never an app macOS gives the front to (1.1.2027).
+(DYLD_INSERT_LIBRARIES="$WORK/hide-steam-dock.dylib" exec -a 'C:\windows\system32\explorer.exe' "$WORK/nightforge-dock-probe" again) > "$WORK/dock-desktop" &
 steam="$(as_program 'C:\Program Files (x86)\Steam\steam.exe')"
 game="$(as_program 'C:\Games\Hades\Hades.exe')"
 explorer="$(as_program 'C:\windows\system32\explorer.exe')"
@@ -47,7 +49,7 @@ failed=0
 [ "$explorer" = "hidden nightforge.steam-tray.0" ] || { echo "✗ explorer.exe makes the item of a tray icon: it should be hidden: $explorer"; failed=1; }
 [ $failed = 0 ] && echo "✓ Steam's tray icon (made in explorer.exe) stays out of the menu bar, a game's own process keeps its"
 wait
-for want in "ends accessory" "again regular" "closes accessory"; do
+for want in "ends accessory" "again regular" "closes accessory" "desktop accessory"; do
   mode="${want% *}"; got="$(cat "$WORK/dock-$mode" 2>/dev/null || true)"
   [ "$got" = "${want#* }" ] || { echo "✗ a game's Dock icon, window $mode: ${want#* } wanted, $got seen"; failed=1; }
 done

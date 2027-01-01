@@ -27,6 +27,118 @@ Bei Thomas bleiben Lizenzen, Geld, öffentliche Texte und was seine Hände am Fe
 5. Just Cause 4: Fehlen Flächen (Tessellation auf DXMT 0.80)?
 6. Kleineres: langes Vibrieren nach dem Einschalten des Konsolenmodus, Mafia II mit doppeltem Ton, eine Seite, auf die ein Spiel vor seinem ersten Bild wartet, Messläufe des Leistungs-Audits.
 
+## Release 0.4.1 (Thomas 30.12. 11:18, über Heinzel: „einige Fixes machen wir noch mit 0.4.x“)
+
+Zweig `claude/release-041` ab `v0.4.0`, dazu `main` mit der Seite zu 0.4.0. Nur Fehlerbehebungen. Alles kommt aus dem 0.5-Stand (`claude/stand-05`), wo es schon durch die Testkette
+ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, nach dem Release kommt `main` dort hinein.
+
+**Drin (30.12.):**
+- [ ] (ansehen) **Einrichtung trotz Steam für den Mac** (Issue 74 auf GitHub, 1.1.2027). Mit einem installierten Mac-Spiel kam der erste Start nie, und die Steam-Karte zeigte nur „Verwalten“: kein Weg zu den
+      Windows-Spielen. Jetzt entscheidet `SetupModel.isNeeded`, die Willkommensseite lässt sich überspringen (`setupSkipped`), die Karte hat „Windows-Spiele einrichten“ (`LauncherState.Account.macOnly`).
+      Vorher und nachher nachgestellt in `tests/MacGamesFirstTest`. Mit echtem Steam sehen wir es bei Thomas' Neuinstallation.
+- [ ] (ansehen) **Cloud-Spielstände bei GOG und Epic** gehen nicht mehr verloren (`CloudSaveRecord`, aus `claude/spielstand-cloud-05`, 1c844284). In 0.4.0 löschte gogdl in der Cloud, was auf dem Mac fehlte, und
+      bei Epic galt der jüngste Stand, auch wenn er nur zehn Minuten alt war. Jetzt ersetzt ein Stand nur den, aus dem er entstanden ist; sonst bewegt sich nichts, und beide bleiben. Belegt mit beiden
+      echten Programmen gegen einen eigenen Server (`tests/CloudSyncTest/probe.sh`), mit den echten Stores noch nicht (Block C der Live-Liste). Das Blatt zum Wählen kommt mit 0.5. Wer eine nicht
+      hochgeladene Runde aus 0.4.0 hat, sieht einmal „verschiedene Spielstände“.
+- [ ] (ansehen) **Pause im Overlay:** Verbindungen, auf die ein Windows-Spiel wartete, blieben nach dem Weiterspielen stumm (`wrapper/after-pause.c`, Studie: `docs/STUDIE-SCHNELLFORTSETZEN.md`).
+      63 von 63 Läufen ohne Spiel gut, in einem Spiel noch nicht gesehen. Rückweg: `pause.wakeWaits` auf `false`. Die Drossel für Tessellation aus dem 0.5-Stand ist nicht dabei.
+- [ ] (ansehen) **Spielzeit** zählt weder den Schlaf des Macs noch die Pausen im Overlay.
+- [x] **Mehrere Pausen in einer Minute zählten als langsames Spiel** (31.12., Palworld im Nachttest: 60 Bilder zwischen den Pausen, beim nächsten Start auf 40 begrenzt). Die Zeile im Protokoll nennt nur die längste Pause; eine Minute mit mehreren zählt jetzt nicht mehr
+      (`FramePacing.rates`, `SlowPlay.crawled`; Prüfung in `tests/D3DMetalPaceTest`).
+- [x] **Über 8 MB begann das Protokoll mitten unter einem laufenden Steam neu** (31.12., Palworld im Nachttest). Seine Spiele schrieben im alten weiter: Bis Steam neu startete, sah Nightforge weder ihre Bildrate noch einen Absturz.
+      Jetzt erst, wenn kein Programm mehr hineinschreibt (`GameLog.handleForSteam`, `tests/EngineLayoutTest`).
+- [x] **Umlaute in Ordner- und Laufwerksnamen** (31.12.). Der Mac schreibt „ü“ in Pfaden oft als zwei Zeichen, Windows als eines; auch é, が und Koreanisch. Alles mit echtem Wine und einem
+      eigenen Windows-Programm in „Spiele für uns/Überraschung“ belegt, ohne Spiel:
+      - Die Erlaubnis für ein Spiel galt dort nicht: keine Bildbegrenzung, kein Schutz vor den Abstürzen auf D3DMetal, kein Aufwachen nach der Pause. Sie gilt jetzt in jeder Schreibweise, auch
+        wenn ein Pfad beide enthält (`wrapper/d3dmetal-pace-rules.c`).
+      - Aus dem Dock gestartet, las Nightforge in der Prozessliste „M-CM-<“ statt „ü“. Mac-Spiele auf so einem Laufwerk galten als nicht gestartet, Windows-Spiele nur dank ihres Arbeitsordners
+        als laufend (`ProcessList`, dazu die beiden Skripte).
+      - Einstellungen je Programm (Grafikweg, DLLs, Windows-Version) landeten bei „Überraschung.exe“ unter einem falschen Namen (`Engine.registryFile`).
+      - Eine Steam-Bibliothek, die Nightforge auf einem Laufwerk mit Umlaut angelegt hat: Ältere Spiele fanden ihre eigenen Dateien nicht. Vorhandene Einträge berichtigt Nightforge vor dem
+        nächsten Start von Steam (`Legendary.windowsPath`, `SteamLibraries.spellOut`).
+      - Der Problembericht nannte den Rest eines Laufwerksnamens mit Umlaut („…rgens Platte“) (`GameLog.spelledOut`).
+- [x] **Vier kleine Fehler** (31.12., `claude/kleine-041`, aus `claude/kleine-fixes-05`; mit Tests, in keinem Spiel gesehen):
+      - Unity-Spiele mit Umlaut in Firma oder Titel (Röki) bekommen ihre Auflösung wie jedes andere (`GameResolution.unityKey`).
+      - Geht der Mac mitten im Spiel auf Akku oder in den Stromsparmodus, drücken die Minuten danach die gelernte Bildgrenze nicht mehr (`SlowPlay.beforeHeld`). Den Wechsel auf Akku schreibt Nightforge erst jetzt ins Protokoll.
+      - Liegt Nightforge in einem Ordner mit Umlaut, erkennt das Beenden-Skript ein neu geöffnetes. Liegt sein Datenordner in einem, wartet es wieder auf ein laufendes Windows-Spiel. Vorher beendete es dort Steam samt Spiel.
+        Nicht dabei: Pfade, die das Beenden-Skript einmal mit „ü“ als einem und einmal als zwei Zeichen bekommt. Das kommt mit 0.5 (`ProcessList.spellingFunctions`).
+      - Ein halber Steam-Download auf einem angesteckten Laufwerk zählt in „… sind wieder da“ nicht mehr mit (`DriveTakeover.back`).
+- [ ] (ansehen) **Spiele mit Cheat-Schutz** laufen unter dem Overlay weiter, sie werden nicht mehr angehalten.
+- [ ] (ansehen) **Shader, die kein Spiel mehr braucht**, gehen von selbst: eine alte D3DMetal-Fassung eine Woche nach dem letzten Gebrauch, die Shader eines entfernten Spiels einen Tag, nachdem
+      es fehlte. Im Zweifel bleibt alles. `tests/ShaderTidyProbe` zeigt vorher, was gehen würde. „Shader leeren“ vergisst nicht mehr, dass ein Spiel schon gespielt wurde.
+- [ ] (ansehen) **Absturz gleich nach dem ersten Bild** ist kein gelungener Start mehr (`PictureCrash`, Anlass: SOMA).
+- [ ] (ansehen) **Rockstar und EA app:** Ein Start wartet auf das Spiel, nicht auf den Launcher (Stufe 0, `docs/ENTWURF-ROCKSTAR-EA.md`). Mit keinem echten Launcher geprüft, darum nicht im Versionstext.
+- [ ] (ansehen) **Satz beim ersten Start** kommt, solange Shader gebaut werden, und nach einem macOS-Update.
+- [ ] (ansehen) **Ein Download, der während eines Spiels fertig wird:** Die Einrichtung wartet auf eine freie Minute statt auf das erste „Spielen“.
+- [ ] (ansehen) **Konsolenmodus:** weicher Bildwechsel im Hintergrund; über einem gespielten Spiel stand „Installiert“ statt „Weiterspielen“, sobald drei Spiele gespielt waren.
+- [ ] (ansehen) **Mit dem Controller erreichbar** (Durchsicht vom 30.12.): „Leeren“, „Einrichten …“ und „Nach Updates suchen“ in den Einstellungen. Die Leiste nennt kein Ⓐ mehr, wo es nichts tut, und die
+      Bibliothek des Konsolenmodus nennt am Xbox-Controller LT und RT.
+- [ ] (ansehen) **Zwei Kleinigkeiten aus der Durchsicht:** Bei Spielen, die ihr Anti-Cheat aufhält, stand der Grund zweimal auf der Seite, kurz und lang; jetzt nur noch der lange Satz. In der Bibliothek des
+      Konsolenmodus klebte „GOG hat dich abgemeldet …“ an den Regalen; jetzt mit Abstand.
+- [x] **Problembericht** (Durchsicht vom 30.12.): Der volle Name aus macOS, Steams Anmelde- und Anzeigename und die Kontonummer standen noch in Fehlerzeilen und Startparametern, die in die Zwischenablage gehen.
+      Jetzt fallen sie heraus, und die Grafikzeile ist immer englisch. Grenze: Anzeigenamen bei Epic und GOG gehen nur aus den Startparametern des Stores heraus.
+- [x] **Windows-Umgebung:** Die Verknüpfung zum Schreibtisch des Macs („My Mac Desktop“) geht beim nächsten Start von Steam weg, und ein Spiel aus einer CrossOver-Flasche richtet nichts mehr in Nightforges
+      Umgebung ein (`tests/test_own_bottles.py`).
+
+**Dazu aus Thomas' Testrunde (1.1.2027):**
+- [ ] (ansehen) **Unity-Spiele starten von Anfang an im Vollbild** (`GameResolution.unityPlan`, aus `claude/kleine-fixes-c-05`, be509846). Cat Quest kam mit 1920×1018 auf 1920×1080 in einem Fenster; als Fenster zählt jetzt auch eines, dem oben
+      nur die Menüleiste fehlt (`GameResolution.fillsScreen`). Was der Spieler im Spiel selbst wählt, bleibt. Cat Quest und EARTHLOCK noch einmal starten.
+- [ ] (ansehen) **4K am Fernseher** ging mit Dishonored 2 beim Start verloren und kam nicht wieder. Das Spiel verlangt 1920×1080, und Wine nimmt den ersten Bildmodus dieser Größe, den ohne 4K (`find_best_display_mode`). Jetzt lässt
+      `wrapper/sharp-picture.c` einen Wechsel auf dieselbe Größe mit weniger Pixeln aus, seit der zweiten Runde am Fernseher auch bei anderer Bildrate (Dishonored 2 verlangt 120 Hz, der Fernseher stand auf 60; nur wer
+      „Am schnellsten“ oder keine Grenze wählt, bekommt den schnelleren Modus), nur mit Erlaubnis, nie bei Anti-Cheat, nicht in Wines Retina-Modus (Rückweg: `picture.keepSharp` auf `false`). Dazu setzt `TVPicture.gameEnded` 4K nach dem
+      Spiel neu, wenn der Fernseher das Bild von vorher zeigt; ein anderes gilt als Wahl des Spielers. Mit nachgespieltem Bildschirm geprüft, im Spiel noch nicht.
+- [ ] (ansehen) **„Wie lief es?“ nur mit Anlass** (`AfterPlay`, aus dem 0.5-Stand): beim ersten Mal und nach einem Absturz, dazu das Blatt, wenn ein Spielstand nicht hochkam oder zum ersten Mal zwei verschiedene daliegen. Sonst eine Zeile.
+- [ ] (ansehen) **Nach rechts bleibt der Controller in seiner Zeile** (`PadFocus.nearest`): Von „Alle Spiele“ ging es erst nach oben in die Leiste. Gilt überall, in die Leiste führt nur oben.
+- [ ] (ansehen) **Erlaubnis bei Epic** (`PageCatch.asksPermission`): Spirit of the North nahm im Menü keine Taste und keinen Klick an, bis Thomas auf Epics Seite zugestimmt hatte. Der Hinweis „hat eine Seite geöffnet“ kommt je Spiel
+      nur einmal, und den hatte der Nachttest verbraucht. Jetzt: „… braucht einmal deine Erlaubnis bei Epic“, 30 s lang, bei jedem Start, bis die Seite nicht mehr kommt. Spieletests zählen nicht mehr als gesagt. Mit einer echten Seite noch
+      nicht gesehen (Cat Quest öffnet noch eine). Später: die Erlaubnis vor dem Start holen, auf Nightforges eigener Seite, falls Epic sie vorab verrät.
+- [ ] (ansehen) **„Seite zeigen“ im Spielmenü:** Die Seite ging auf und lag gleich darauf unter Nightforge. Der Browser war schon vorn, Nightforge holte sich für die Übergabe trotzdem selbst nach vorn, und das kam zu spät an. Jetzt bleibt
+      Nightforge im Hintergrund, wenn der Browser vorn steht, und gibt einmal weiter, falls es doch von selbst nach vorn kommt (`giveFront`). Am Fernseher mit Cat Quest ansehen.
+- [x] **Die Zeile „… hat eine Seite geöffnet“ war nie zu sehen:** Ihr Fenster war seit dem 24.12. 0 × 0 Punkte groß und galt trotzdem als sichtbar, L3 + R3 öffnete also eine Seite, von der keiner wusste. Gefunden mit einem
+      Bildschirmfoto im Spieletest, behoben in `GamePageNote.line`; der Test misst jetzt das echte Fenster und nicht nur eine Zeichnung.
+- [x] **Beide Bildschirme schwarz nach dem Spielen** (Thomas 1.1. 17:32, nach My Time at Sandrock, Konsolenmodus aus): Nach dem Ende eines Spiels stellt Wines `explorer.exe` die Größe vom Beginn der Sitzung wieder her. Nightforge hat den Fernseher
+      da schon wieder auf 4K, also merkt Wine sich den Wechsel und holt ihn nach, sobald `explorer.exe` vorn ist: Es nimmt sich alle Bildschirme und gibt sie nicht mehr her, erst das Ende von Nightforge half. Jetzt bekommt Wines Desktop die Bildschirme nie
+      (`wrapper/sharp-picture.c`) und ist keine App im Dock mehr, der macOS den Platz vorn gibt (`hide-steam-dock.m`). Spur: Arbeitsnotizen, `schwarz-0101/`. Nachgestellt am 1.1. um 18:11 in einer eigenen Wine-Umgebung (Vollbild angemeldet und nicht abgemeldet, Fernseher danach auf anderem Bild, `explorer.exe` nach vorn): vorher beide
+      Bildschirme schwarz, mit der Korrektur abgewiesen und das Bild bleibt.
+- [ ] **Dishonored 2 nach einem Absturz beim Start nur in 1080p** (Spieletest 1.1. 17:58, 0.4.2): Beim Umschalten ins Vollbild war kurz Chrome vorn, das Spiel legte ein Bild mit 0 × 0 Punkten an und brach ab. Nightforge startete es selbst noch einmal, aber der
+      Fernseher stand da noch auf dem Bild des abgebrochenen Spiels. Vor dem zweiten Versuch 4K zurückholen, wie nach dem Spiel (`TVPicture.gameEnded`). Der nächste Start um 18:04 lief ohne Absturz und in 4K.
+- [ ] (ansehen) **„… hat eine Seite geöffnet“ ohne Seite** (Thomas 1.1. 17:16, My Time at Sandrock: „es war nur von mir noch der Chrome Browser geöffnet“): Beim Umbau ins Vollbild gab macOS zweimal kurz Chrome den Platz vorn,
+      und Nightforge schloss daraus auf eine Seite. Jetzt hinterlässt `open-page.sh` eine Marke, wenn ein Spiel wirklich eine Adresse öffnet, und nur dann kommt die Zeile. Bei Mac-Fassungen lässt es sich nicht wissen, dort sagt Nightforge beim Start nichts.
+- [x] **Zurück von der Seite im Browser ohne Flackern:** Chrome und Cat Quest holten sich am 1.1. gut fünf Sekunden lang gegenseitig nach vorn. Im Konsolenmodus wird der Browser jetzt ausgeblendet, bevor das Spiel kommt; „Seite zeigen“ holt ihn zurück.
+      Im Spieletest um 16:46 sprang der Browser danach noch ein- bis zweimal vor: Cat Quest minimiert sich hinter ihm und bekam den Platz vorne, während sein Fenster noch verschwand, und Nightforge holte das Browserfenster
+      selbst wieder (`reachWindowOverGame`). Jetzt wartet `backFromPage`, bis das Fenster weg ist, und der Vorhang deckt den Weg zurück. Spiele, die ihr Bild behalten, kommen weiter ohne Vorhang. Gesehen am 1.1. um 17:08 am Fernseher: dreimal in gut einer Sekunde zurück, auf den Bildern nur Browser, Vorhang, Spiel. Ab der vierten Seite in einem Spiel greift die alte Regel, dort kam der Browser
+      vor dem Vorhang noch einmal kurz.
+- [x] Gegenlesen vor dem letzten Bau: 4K kommt auch nach „Spiel neu starten“, nach einem zweiten Grafikweg und nach einem Spiel zurück, dessen letzter Prozess erst später endet. Eine Seite, die der Spieler geöffnet hat, holt das Spiel nicht mehr weg.
+- [ ] (später) Aus demselben Gegenlesen: Scheitert das Hochladen eines Spielstands erst nach 90 s oder nach dem Schließen von „Willkommen zurück“, steht das nirgends mehr. Ein Fernseher mit 120 Hz fällt auf 1080p, wenn das Spiel 1080p mit 60 Hz will.
+      Wählt jemand beim ersten Start eines Unity-Spiels ein Fenster in Bildschirmgröße, wird daraus beim zweiten Start einmal Vollbild.
+- [x] Das Protokoll nannte bei GOG-Spielen Epics Cloud. Auf dem Ladebildschirm stand es richtig.
+- [x] DXMT 0.81 bleibt draußen: In einem von zwei Starts blieb Just Cause 4 nach „Fortfahren“ stehen. Aufnahme in den Arbeitsnotizen, weiter mit 0.5.
+- [x] Block B 1 bis 3 und Block C bestanden. Cat Quest und Dishonored 2 haben dabei keinen Spielstand verloren.
+- [ ] (später) **Just Cause 4 läuft unter dem Overlay weiter, statt anzuhalten:** Epic sagt für das Spiel, dass es ohne Netz nicht startet (`canRunOffline`), und Nightforge liest das als „nur online“. Für die Pause ist das zu grob, ein
+      Einzelspieler-Spiel darf stehen. Vorher klären, was Epics Angaben sonst hergeben (Einzelspieler, Online).
+
+**Nicht drin:** Selbstprüfung ohne Steam (`claude/selbsttest-041-04`, 0.5: eine neue Fähigkeit, die sich vor jeden Start der Windows-Umgebung hängt und noch nie unter Wine lief; erst nach der
+Trennung der Windows-Sitzungen übertragen), DualSense (`claude/dualsense-041-04` ist ein Entwurf mit einem geprüften Rechenteil, fünf Entscheidungen sind offen), Tessellation-Drossel und Grafikwerte in Stufen, Entdecken, Einschätzung, Mod-Loader, Absturzpaket, Import, Erfolge, VR.
+
+**Audit vom 30.12.** (nur gelesen, `v0.4.0..76363cc6`): kein Blocker, kein Datenverlust. Behoben sind der Problembericht und vier ungenaue Sätze im Versionstext. Bewusst so gelassen:
+- [ ] (später) **Pause bei Spielen, die ein Launcher mit bloßem Namen startet** (Control: `Control_DX11.exe -AUTH_LOGIN=…`): `play-permit.c` erkennt nur Programme mit vollem Windows-Pfad, dort wirkt der Pause-Fix also
+  wohl nicht, wie auch die übrigen Erlaubnisse. Kein Rückschritt gegenüber 0.4.0. Weg: das Arbeitsverzeichnis mitprüfen, wie `GameOverlay.runsFrom`. Vorher in `wine.log` nachsehen, was Wine übergibt.
+- `PictureCrash` kann den Absturz eines Steam-Helfers dem Spiel zurechnen, wenn das Spiel in denselben 30 s ohne Eingabe endet. Dann verliert ein Weg höchstens seine Bestätigung.
+- Lädt Rockstars oder EAs Launcher länger als 3 Minuten ohne Fenster, endet das Warten (`StarterWait.quietLimit`) mit einem Hinweis, obwohl er noch arbeitet. Der Grafikweg bleibt, wie er ist.
+
+**Audit vom 31.12.** (zwei Prüfer, `v0.4.0..acf61126`): freigegeben. Behoben sind der Controller auf der Spielseite (von „Zurück“ nach unten kam „Ändern …“ statt „Spielen“), ein Satz im Versionstext, Pausen bei
+Programmen mit Klammern im Namen und der alte Hitze-Vermerk aus einer Sitzung unter 0.4.0. Danach noch, aus der Prüfung des Imports: Ein Spielstand-Ordner, der da ist, aber nicht gelesen werden kann, galt als
+leer (`CloudSaveBackup.files`). Nightforge meldete ihn als abgeglichen, und mit nachgebauten Clouds ging dabei selten auch ein Stand verloren. Jetzt wird er nicht abgeglichen, und war er vor dem Start nicht
+lesbar, ersetzt danach nichts den Stand in der Cloud, es bleibt bei einem Konflikt. Bewusst so gelassen:
+- [ ] (später) **Ein Update über einen beschreibbaren, aber nicht lesbaren Spielstand-Ordner** (Rechte 300) läuft ohne Kopie weiter. War das Hochladen vorher gescheitert und bringt das Update eine eigene Datei
+  mit, ist die Runde weg. War immer so und ist sehr künstlich. Weg: bei „nicht lesbar“ das Update aufschieben, bei „zu groß“ wie bisher weiter.
+- [ ] (später) **`ShaderTidy` kann in zwei seltenen Fällen den Shader-Cache eines installierten Spiels nehmen**, die Folge ist nur ein längerer Start: Das Spiel liegt auf einem abgesteckten Laufwerk, und Steams Liste nennt
+  es dort nicht; oder Nightforge sah das Spiel seit dem Update nie, und ein entferntes hat denselben Programmnamen.
+- [x] **Ein GOG-Start** von Hand: Dishonored 2 am 1.1.2027.
+
+**Bis zum Release:** Testkette, Testbau einspielen, Nachttest (Block A in `docs/RELEASE-0.4.1-LIVE.md`), Audit über `v0.4.0..claude/release-041`, Runde mit Thomas (Block B), Versionstext
+`docs/release-notes/v0.4.1.md` lesen lassen. Push, Tag und Release erst mit Thomas' Ja.
+
 ## Release 0.4.0 (Thomas 23.12.: „Gleich 0.4.0“)
 
 0.3.8 entfällt: alles daraus steckt im Zweig `claude/ein-aus-04`. Ab jetzt kommen nur noch Fehlerbehebungen dazu. DXMT 0.81 (LGPL, erst
@@ -589,6 +701,15 @@ danach nur „Auf Antwort des Authentifizierungsservers warten“.
       reduzieren“ nicht mehr weich. (6) Von den Covern nach oben kommt man auf das gewählte Regal, nicht immer auf „Installiert“. (7) Die A–Z-Leiste (R3 halten,
       nach Name sortiert) wächst mit dem Text, am Fernseher war sie zu klein. Tests in `ConsoleRenderTest` (gegen das alte Verhalten gegengeprüft: 1, 2 und 4
       schlagen dort an).
+- [ ] (ansehen) **Hintergrundbild blendet beim Weiterblättern weich um** (29.12., beim Videoschnitt aufgefallen; nach 0.4.0): Das alte Bild fiel von einem Bild aufs
+      nächste auf die Nacht, erst dann kam das neue (Aufnahme von `cd8087fa`: Startseite 107,6 → 32). Ursache: Nimmt SwiftUI ein Bild innerhalb einer Animation
+      aus einem `ZStack`, zeichnet es beim Ausblenden hinter die Nachtfläche. Jetzt blendet sich jedes neue Bild selbst über dem alten ein, das erst danach und
+      ohne Animation herausgeht; ein Spiel ohne Bild blendet zur Nacht; höchstens zwei Bilder übereinander, wer währenddessen weiterblättert, wartet die Blende
+      ab (`ConsoleBackdrop`, `tests/ConsoleBackdropTest`, gegen den alten Code rot). Gemessen an der Probe-Kopie (mittlere Helligkeit im Bildbereich alle 8 ms,
+      eigene Messfläche, Nacht allein 19,5), God of War ↔ REANIMAL, vorher → jetzt: Startseite 93,5 → 19,5 → 50,2, jetzt 93,5 → 50,2 ohne Tal (zurück ebenso);
+      Bibliothek 32,2 → 19,5 → 28,9, jetzt 32,2 → 28,9. Größter Sprung zwischen zwei Messungen: Startseite vorher bis 74, jetzt bis 3,6; Bibliothek vorher bis
+      12,7, jetzt bis 0,4. Auch hin und nach 250 ms zurück fällt nichts unter das dunklere Bild.
+      **Am Gerät:** auf Startseite und Bibliothek durchblättern, auch schnell.
 - [ ] (ansehen) **Eröffnung beim Wechsel in den Konsolenmodus und beim Start darin:** Variante A gewählt (Thomas 02:11: Das N wandert an seinen Platz), gebaut in
       `ConsoleOpening`. Zweieinhalb Sekunden, jede Taste beendet sie, mit „Bewegung reduzieren“ blendet nur das N. **Am Fernseher ansehen.**
 - [ ] (ansehen) **Weg ins Spiel, Haptik, Navigation, Gute Nacht** (Plan C, F, G, I; gebaut 24.12. auf `claude/konsole-flaeche-04`, `GameBackdrop.scene`,
@@ -6640,8 +6761,59 @@ Alles, was nach den sieben Audits dazukam, von drei frischen Prüfern gelesen: 2
 - [ ] (ansehen) In einem Spiel zweimal das Menü für ein paar Sekunden öffnen, danach neu starten: Die Bildgrenze bleibt, wo sie war (C2).
 - [ ] (ansehen) Ein Spiel starten, während der Fernseher noch auf sein neues Bild umstellt: kein zweiter Bildwechsel unter dem Spiel (A1).
 - [ ] (später) Spiel nach ⌘Tab im Hintergrund: Zeichnet es dort kaum, könnte es als zu langsam gelten. Vor dem ersten Profil mit `whenSlow` ansehen.
-- [ ] (später) GOG: gogdl löscht beim Hochladen in der Cloud auch, was auf dem Mac fehlt. Neu installiert, erster Start ohne Netz, eine Runde gespielt, und ältere Stände in der Cloud
-      könnten gehen. Aus `saves.py` gelesen, nicht ausprobiert. Mit dem Cloud-Konflikt bauen (nächster Abschnitt).
+- [x] GOG: gogdl löscht beim Hochladen in der Cloud auch, was auf dem Mac fehlt. Bestätigt und behoben am 30.12. (`claude/spielstand-cloud-05`, nächster Abschnitt).
+
+## Cloud-Abgleich bei GOG und Epic verliert keine Stände mehr (30.12., `claude/spielstand-cloud-05`)
+
+Nachgestellt mit den unveränderten Programmen aus dem Quelltext (gogdl 1.4.0, legendary 0.21.1) gegen einen eigenen Server auf 127.0.0.1. Der Verdacht stimmt, und er war nicht der einzige Weg
+(`docs/AUDIT-0.4-DATEIEN.md`, Nachtrag vom 30.12.). 0.4.0 ist betroffen.
+
+**Die Regel (`CloudSaveRecord`).** Nightforge merkt sich je Spielstandordner, was dieser Mac und die Cloud zuletzt gemeinsam hatten, nach Inhalt, nie nach der Uhr. Der Merker gilt nur für diesen Ordner: Die Windows- und die Mac-Version haben je
+einen, ein neu angelegter Ordner fängt von vorn an (nicht, wenn das Spiel ihn in einer offenen Runde selbst neu anlegt), ein Umzug nimmt ihn mit. Ein Stand ersetzt einen anderen nur, wenn der andere der gemerkte ist. Auf beiden Seiten geändert oder nichts gemerkt und verschieden: Nichts bewegt sich, die Cloud bleibt,
+der Stand dieses Macs liegt in `Backups/`. Was auf einer Seite fehlt, wird auf der anderen nie gelöscht. Was ein Holen ersetzt, liegt vorher in `Backups/`; klappt das nicht, wird nichts geholt. Läuft das Spiel, kommt nichts mehr in seinen Ordner.
+
+- [x] GOG (`GOGCloudSaves.swift`): gogdl bekommt den Ordner des Spiels nie. Nachgesehen wird mit einem leeren Ordner und einem Namen, den es in der Cloud nicht gibt: Dabei kann nichts hochgehen, auch wenn GOG fälschlich „nichts da“ (404) sagt.
+      Geholt wird in einen leeren Ordner, hochgeladen aus einem eigens gefüllten, in dem jede Datei der Cloud mit ihrem Inhalt liegt. Danach holt Nightforge den Stand noch einmal und vergleicht; erst dann gilt er als angekommen.
+      War die Cloud gefüllt und ist plötzlich leer, bewegt sich einen Tag lang nichts.
+- [x] Epic (`EpicCloudSaves.swift`): entschieden wird nach Epics Liste der Stände, nicht nach dem Datum der neuesten Datei. legendary arbeitet in einem eigenen Ordner; ein geholter Stand kommt erst an seinen Platz, wenn er vollständig ist, und ein
+      gesendeter gilt erst als gesichert, wenn er vollständig zurückkam. Fehlt ein Teil, geht er gleich noch einmal hoch.
+- [x] **Gegenprüfung vom 30.12.:** weitere Abläufe, die Stände verloren oder den Abgleich für immer anhielten, behoben: Wechsel zwischen Windows- und Mac-Version, eine falsche leere Liste, halbe Stände bei Epic, ein Holen, das länger dauert
+      als der Start wartet, Umzug, Stände aus 0.4.0 im Spielordner, Sommerzeit, Ende mitten im Holen, von Hand gelöschte Spiele mit mitgelieferten Ständen, andere Großschreibung, zu viele Dateien, zwei Speicherordner.
+- [x] **Zweite Gegenprüfung vom 30.12.:** zehn Lücken geschlossen (Tabelle im Audit). Ein Update des Spiels legt vorher eine Kopie der Stände an, die im Spielordner liegen, und was es dort ersetzt, geht nicht hoch.
+      Lässt sich der Ordner aus einem anderen Grund nicht kopieren (zu groß, nicht lesbar), läuft das Update mit einer Zeile in `wine.log`: Sonst bekäme das Spiel nie wieder eins.
+- [x] **Dritte Gegenprüfung vom 30.12.:** fünf Lücken rund um diese Kopie geschlossen (Tabelle im Audit). Es gibt sie auch, bevor der Speicherordner vermerkt ist; ist nicht zu erfahren, wo er liegt, startet das Spiel dieses Mal ohne Update.
+      Bis zu 20 Kopien je Spiel, zusammen höchstens 1 GB, die letzten drei immer. Update und Abgleich eines Spiels warten aufeinander. Fehlt für die Kopie der Platz (sie selbst und 100 MB), startet das Spiel ohne Update, mit einem Satz dazu.
+      Ein Fall stand hier zu Unrecht als behoben: ein Update, das zwischen dem Ende des Spiels und dem Abgleich beginnt.
+- [x] **Vierte Gegenprüfung vom 31.12.:** acht Lücken geschlossen (Tabelle im Audit). Vor einem Update geht eine offene Runde hoch, das Update wartet darauf höchstens 30 s. Ging sie nie hoch und ersetzt das Update ihren Stand,
+      heißt es „Zwei verschiedene Spielstände“: Die Runde liegt in `Backups/`, der nächste Start holt den Stand der Cloud. GOG wird vor jedem Update nach dem Speicherordner gefragt.
+- [x] **Fünfte Gegenprüfung vom 31.12.:** sechs seltene Reste behoben (Tabelle im Audit): volles Laufwerk mitten im Holen und danach gespielt, zwei Updates und dazwischen an Nightforge vorbei gespielt, zwei Kopien zur selben Zeit.
+- [x] Runden, deren Ende Nightforge nicht sah (Einstellung „Beenden“, Absturz, Mac aus, kein Netz), gehen beim nächsten Öffnen oder Start hoch, nach derselben Regel. Ein Start wartet deshalb nicht länger: Der Stand geht neben dem Spiel hoch. Ohne Netz geöffnet heißt es nicht mehr „keine Cloud“.
+- [x] Kosten: GOG vor einem Start ein Aufruf von gogdl wie bisher, bei Neuem in der Cloud einer mehr, der alles holt. Nach einer Runde mit Änderungen Nachsehen, Hochladen und einmal alles zurückholen. Epic: vor einem Start `list-saves`, bei Neuem ein
+      Holen; nach einer Runde Liste, Hochladen, Liste, einmal zurückholen. Ohne Änderung bleibt es bei einem Aufruf.
+      Gegen den eigenen Server (20 Dateien zu 250 KB): Start wie bisher (GOG 0,1 s, Epic 0,2 s), Runde mit Änderung GOG 0,3 statt 0,1 s, Epic 1,1 statt 0,6 s. Mit einem echten Konto nicht gemessen.
+- [x] Stände im Spielordner (Epic): Es zählen und sichern nur die Dateien, die Epics Listen nennen (`SaveFilter`), wie groß das Spiel auch ist.
+- [x] Ein Konflikt hat einen eigenen Satz. Das Blatt kommt dafür einmal, danach die Zeile „Zwei verschiedene Spielstände“, bis beide Seiten wieder gleich waren.
+- [x] Prüfungen: `tests/CloudSyncTest` (gut 70 Fälle; dazu zufällige Reihenfolgen mit Neuinstallation, Umzug, falscher Uhr, Netzausfall, falschen Antworten und Abbruch: Kein Stand verschwindet, und jeder Konflikt hat einen Grund). `probe.sh` dort fährt
+      dieselben Fälle mit den echten Programmen; vor jeder neuen Fassung von gogdl oder legendary laufen lassen.
+- [ ] (entscheiden) Das Blatt zum Wählen: `docs/ENTWURF-SPIELSTAND-KONFLIKT.md`, zwei Varianten. Bis es da ist, bleibt ein Konflikt stehen: Beide Stände sind sicher, aber es geht nichts mehr hoch.
+- [ ] (ansehen) Ein echtes GOG- und ein echtes Epic-Spiel: Live-Runde O in `docs/LIVETEST-0.4.md`.
+- [ ] (später) **Epic: Konflikte ohne Grund nach einem neu angelegten Speicherordner.** Wird der Ordner von Hand entfernt oder neu geladen, während dieser Mac Ständen voraus war, die nie hochgingen, oder legt ihn das Spiel mitten in einer
+      Runde neu an und er zieht danach auf ein anderes Laufwerk, stehen zwei Stände gegeneinander, obwohl niemand sonst gespielt hat. Es geht nichts verloren, aber auch nichts mehr hoch, bis das Blatt zum Wählen da ist (im Zufallslauf 4 von 9000 Reihenfolgen mit `STEPS=old`: Seeds 1651, 2027, 4387, 7737; höchstens 6 von 9000 mit den neuen Schritten, darunter 3181, 4677, 7923).
+- [ ] (später) **GOG: grundloser Konflikt, wenn das Spiel genau beim Nachsehen speichert.** Steht die Datei in dem Augenblick leer da, gilt sie wie nach einem Absturz beim Speichern: Der Vermerk geht, und der zweite Versuch sagt Konflikt.
+      Verloren geht nichts. Nötig wäre, eine leere Datei nach einer Runde ein zweites Mal anzusehen.
+- [ ] (später) **GOG: 403 eines Verteilservers bei einem nie abgeglichenen Spiel.** Jedes 4xx außer 408 und 429 gilt als Antwort von GOG, das Update läuft dann mit dem, was vermerkt ist. Kommt die 403 von einem Server davor und ist noch
+      nichts vermerkt, gibt es keine Kopie der Stände im Spielordner. Nötig wäre, eine solche Antwort an ihrem Inhalt zu erkennen.
+- Grenzen: Wer von 0.4.0 kommt und eine nicht hochgeladene Runde hat, sieht nur noch dann einen Konflikt, wenn keine Kopie aus 0.4.0 den Stand der Cloud enthält: nach der allerersten Runde auf diesem Mac, oder wenn das Spiel seit der Kopie neu
+  geladen oder umgezogen wurde. Hatte 0.4.0 einen Konflikt und spielt der PC danach weiter, gilt der Stand dieses Macs als abgeglichen: Nach einer Runde ohne Speichern heißt es „gesichert“, und der nächste Start holt den Stand vom PC; der von
+  hier liegt dann in `Backups/`. In der Cloud wird nie etwas gelöscht, bei Spielen mit wechselnden Dateinamen wächst sie also. Bei GOG geht auch wieder hoch, was am PC gelöscht wurde und hier noch liegt: Ein dort gelöschter Speicherplatz kommt
+  zurück. Ersetzt ein Update eine Datei, während eine andere aus einer nicht hochgeladenen Runde daliegt, ist das ein Konflikt. Bricht ein Update ab und wird das Spiel danach an Nightforge vorbei gespielt, holt der nächste Start den Stand der
+  Cloud; der gespielte liegt in `Backups/`. Ersetzt ein Update einen Stand und wird das Spiel danach an Nightforge vorbei begonnen, geht der neue Anfang über den Stand der
+  Cloud; der alte liegt in `Backups/`. Löscht jemand den Speicherordner von Hand, während eine Runde offen ist (Nightforge war beim Ende nicht da), und beginnt er an Nightforge vorbei neu, gilt der neue Ordner als der des Spiels: Der neue
+  Stand geht hoch. Der alte liegt bei GOG vorher in `Backups/`, sonst geht nichts hoch; bei Epic bleibt er als eigener Stand in der Cloud, denn legendary löscht dort nur mit `clean-saves`, und das ruft Nightforge nie auf. Endet Nightforge bei
+  Epic genau zwischen Einsetzen und Vermerk, und spielt gleich danach ein anderer Rechner, bleibt ein Konflikt. Kommt bei GOG ein Stand vom PC genau zwischen Nachsehen und Hochladen an, und sagt GOG im selben Augenblick fälschlich „nichts da“,
+  ersetzt gogdl ihn. Ordner über 1 GB oder 10.000 Dateien gleicht Nightforge nicht ab und sagt es. Nach einem Kontowechsel mit leerer Cloud gehen die Stände dieses Macs in das neue Konto. Laden zwei Rechner im selben Augenblick hoch, meldet der
+  eine einen Konflikt, und der andere kann beim nächsten Start dessen Stand bekommen; der eigene liegt dann in `Backups/`. Liegt bei Epic ein halber Stand eines anderen Rechners auf Ständen, die dieser Mac nie hatte, heißt es „noch nicht
+  gesichert“, bis dort wieder ein ganzer liegt. Zwei Dateien in GOGs Cloud, die sich nur in der Großschreibung unterscheiden, gleicht Nightforge nicht ab.
 
 ## Audit 0.4: Dateien, Entfernen, Laufwerke, Spielstände (24.12., `docs/AUDIT-0.4-DATEIEN.md`)
 

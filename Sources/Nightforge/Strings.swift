@@ -883,6 +883,7 @@ enum L10n {
         "Getting Steam ready for the game …": "Steam wird für das Spiel vorbereitet …",
         "Steam starts again with the settings this game needs.": "Steam startet mit den Einstellungen neu, die dieses Spiel braucht.",
         "The first time takes a little longer.": "Beim ersten Mal dauert es etwas länger.",
+        "The first start after a macOS update takes a little longer.": "Der erste Start nach einem macOS-Update dauert etwas länger.",
         "The first start of this game takes a few minutes.": "Der erste Start dieses Spiels dauert ein paar Minuten.",
         "Try %lld of %lld": "Versuch %lld von %lld",
         "Steam needs you to sign in – its window is open.": "Steam möchte, dass du dich anmeldest – sein Fenster ist offen.",
@@ -907,6 +908,7 @@ enum L10n {
         "%@ ended again right away. Press “Play” once more.": "%@ hat sich gleich wieder beendet. Drück noch einmal auf „Spielen“.",
         "It doesn't run without the certificate.": "Ohne das Zertifikat läuft es nicht.",
         "%@ opened a page": "%@ hat eine Seite geöffnet",
+        "%@ needs your permission at Epic once": "%@ braucht einmal deine Erlaubnis bei Epic",
         "Show page": "Seite zeigen",
         "macOS is asking for permission": "macOS fragt um Erlaubnis",
         "Answer with the mouse or trackpad.": "Antworte mit Maus oder Trackpad.",
@@ -946,6 +948,8 @@ enum L10n {
         "The game doesn't start this way.": "Das Spiel startet so nicht.",
         "First start with this graphics version: shaders are prepared, so it can take a minute. Next time it's quicker.":
             "Erster Start mit dieser Grafikversion: Shader werden vorbereitet, das kann eine Minute dauern. Beim nächsten Mal geht es schneller.",
+        "First start since macOS was updated: shaders are prepared again, so it can take a minute. Next time it's quicker.":
+            "Erster Start seit dem macOS-Update: Shader werden neu vorbereitet, das kann eine Minute dauern. Beim nächsten Mal geht es schneller.",
         "Steam asks something before the game starts – answer it in its window.": "Steam fragt vor dem Start etwas – antworte in seinem Fenster.",
 
         // Engine rollback (3.3)
@@ -1083,6 +1087,20 @@ enum L10n {
             "Beide Sticks drücken und 2 Sekunden halten: weiterspielen, das Spiel beenden (auch wenn es hängt) oder zu Nightforge.",
         "%@ this time · %@ in total": "%@ diesmal · %@ insgesamt",
         "How did it run?": "Wie lief es?",
+        "So far: %@": "Bisher: %@",
+        "Rate …": "Bewerten …",
+        "The game crashed": "Das Spiel ist abgestürzt",
+        "after %@": "nach %@",
+        "Use “Most compatible” next time?": "Beim nächsten Mal „Am verträglichsten“ nehmen?",
+        "Leave It": "So lassen",
+        "Yes, Change It": "Ja, ändern",
+        "%@ played": "%@ gespielt",
+        "Save backed up": "Spielstand gesichert",
+        "Backing up your save …": "Spielstand wird gesichert …",
+        "Save backs up in the background": "Spielstand wird im Hintergrund gesichert",
+        "Save on this Mac": "Spielstand auf diesem Mac",
+        "Save not backed up yet": "Spielstand noch nicht gesichert",
+        "Two different saves": "Zwei verschiedene Spielstände",
         "Ran well": "Lief gut",
         "With problems": "Mit Problemen",
         "Didn't start": "Startet nicht",
@@ -1131,6 +1149,9 @@ enum L10n {
         "Loads once the running game is closed.": "Lädt, sobald das laufende Spiel beendet ist.",
         "Loads once Steam for Mac is done.": "Lädt, sobald Steam für Mac fertig ist.",
         "%@ can't be reached. “Play” starts it without the update.": "%@ ist nicht erreichbar. „Spielen“ startet es ohne das Update.",
+        "Your save is still being backed up. “Play” starts it without the update.": "Dein Spielstand wird noch gesichert. „Spielen“ startet es ohne das Update.",
+        "There isn't enough space to back up your save first. “Play” starts it without the update.":
+            "Es ist nicht genug Platz, um deinen Spielstand vorher zu sichern. „Spielen“ startet es ohne das Update.",
         "Steam wants you to sign in again. “Update & Play” takes you there.": "Steam will eine neue Anmeldung. „Aktualisieren & spielen“ führt dich hin.",
         "Steam didn't load the update by itself. “Update & Play” loads it right before the start.":
             "Steam hat das Update nicht von selbst geladen. „Aktualisieren & spielen“ lädt es direkt vor dem Start.",
@@ -1516,6 +1537,8 @@ enum L10n {
         "No %@ cloud saves for this game – its saves are on this Mac.": "Keine %@-Cloud für dieses Spiel – seine Spielstände sind auf diesem Mac.",
         "%@ couldn't take your save just now. It's safe on this Mac and goes up after your next session.":
             "%@ konnte deinen Spielstand gerade nicht annehmen. Er ist sicher auf diesem Mac und geht nach deiner nächsten Runde hoch.",
+        "The save folder is too large to sync. Its saves are on this Mac.": "Der Speicherordner ist zu groß zum Abgleichen. Die Spielstände liegen auf diesem Mac.",
+        "This Mac and %@ hold different saves. Both stay as they are.": "Auf diesem Mac und bei %@ liegen verschiedene Spielstände. Beide bleiben, wie sie sind.",
         "Nightforge downloads and starts Epic and GOG games itself. It never sees your login.":
             "Epic- und GOG-Spiele lädt und startet Nightforge selbst. Deine Anmeldedaten sieht es nie.",
         "Try Again": "Erneut versuchen",
@@ -1547,6 +1570,9 @@ enum L10n {
         "Epic Games can't be reached – %@ starts without its update.": "Epic Games ist nicht erreichbar – %@ startet ohne das Update.",
         "Another Epic download is running – %@ starts now and updates next time.":
             "Ein anderer Epic-Download läuft – %@ startet jetzt und wird beim nächsten Mal aktualisiert.",
+        "Your save is still being backed up – %@ starts without its update.": "Dein Spielstand wird noch gesichert – %@ startet ohne das Update.",
+        "There isn't enough space to back up your save first – %@ starts without its update.":
+            "Es ist nicht genug Platz, um deinen Spielstand vorher zu sichern – %@ startet ohne das Update.",
         "The update of %@ stopped: %@. Start the game again to carry on where it stopped.":
             "Das Update von %@ wurde unterbrochen: %@. Starte das Spiel noch einmal, dann geht es dort weiter.",
         // Epic: add-ons (DLCs)
@@ -1813,6 +1839,9 @@ enum L10n {
         "Sign In to %@": "Bei %@ anmelden",
         "Sign In": "Anmelden",
         "Manage": "Verwalten",
+        "Only Mac games so far": "Bisher nur Mac-Spiele",
+        "Your Windows games still need to be set up.": "Deine Windows-Spiele müssen noch eingerichtet werden.",
+        "Set Up Windows Games": "Windows-Spiele einrichten",
         "Get %@": "%@ laden",
         "Get": "Laden",
         "Continue": "Weiter",

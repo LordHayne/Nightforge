@@ -110,6 +110,216 @@ import SwiftUI
     check(game(model, "Cancelled") == nil, "and is gone")
 }
 
+/// A download that ends while a game has the Mac: its setup waits and follows, instead of coming with the first Play.
+@MainActor func setsUpLater() async {
+    clean()
+    // The queue by itself, by the number of its look and not by the clock: a game has the Mac for ten looks, then it's free for
+    // one look less than it takes, then the next game has it until the twentieth.
+    let calm = PrepareQueue.calmLooks
+    var looks = 0, done: [String] = [], at: [Int] = [], working = 0, together = 0
+    let queue = PrepareQueue(busy: { looks += 1; return looks <= 10 || (looks >= 10 + calm && looks <= 20) }, setUp: { game in
+        working += 1
+        together = max(together, working)
+        at.append(looks)
+        await ModelWorld.settle(20)
+        working -= 1
+        done.append(game.id)
+    })
+    queue.pause = .milliseconds(1)
+    queue.add(.steam(1)); queue.add(.steam(2)); queue.add(.steam(1))
+    check(queue.waiting == [.steam(1), .steam(2)], "each game waits once: \(queue.waiting)")
+    await until { done.count == 2 }
+    check(at.first == 20 + calm, "not while a game has the Mac, nor in the short gap between two: at look \(at)")
+    check(at == [20 + calm, 20 + 2 * calm] && done == ["1", "2"] && together == 1, "one after the other, the Mac free for each: \(done) at \(at), \(together) at once")
+    check(queue.waiting.isEmpty, "then nobody waits")
+    queue.add(.steam(3))
+    await until { done.count == 3 }
+    check(done.last == "3", "and a later one starts it again: \(done)")
+
+    // The model: `move` stands for the busy Mac here (a running game is one of this Mac's processes).
+    try? FileManager.default.createDirectory(at: GameLog.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? Data().write(to: GameLog.url)  // only an existing log gets lines
+    let model = LibraryModel()
+    model.prepareLater.pause = .milliseconds(5)
+    for (id, name) in [(50, "Ends Meanwhile"), (51, "Gone Again")] {
+        ModelWorld.steamGame(id, name, flags: 1026, size: 1000, toDownload: 1000, downloaded: 1)
+    }
+    ModelWorld.steamGame(52, "On The Move")
+    await ModelWorld.scan(model)
+    model.move = GameMove(game: game(model, "On The Move")!, drive: "T7", progress: CopyProgress())
+    ModelWorld.steamGame(50, "Ends Meanwhile")
+    ModelWorld.steamGame(51, "Gone Again")
+    await ModelWorld.scan(model)
+    check(Set(model.prepareLater.waiting) == [.steam(50), .steam(51)], "both downloads ended, both wait: \(model.prepareLater.waiting)")
+    ModelWorld.removeSteamGame(51, "Gone Again")
+    await ModelWorld.scan(model)
+    model.move = nil
+    await until { model.prepareLater.waiting.isEmpty }
+    check(model.prepareLater.waiting.isEmpty, "the Mac is free: nobody waits any more")
+    // Without an engine in this home nothing is installed: the log says whose turn it was.
+    let log = (try? String(contentsOf: GameLog.url, encoding: .utf8)) ?? ""
+    check(log.contains("Ends Meanwhile: its setup follows now"), "the game's setup follows")
+    check(!log.contains("Gone Again: its setup"), "one uninstalled meanwhile gets none")
+
+    // With the Mac free it starts at once, as before.
+    ModelWorld.steamGame(53, "At Once", flags: 1026, size: 1000, toDownload: 1000, downloaded: 1)
+    await ModelWorld.scan(model)
+    ModelWorld.steamGame(53, "At Once")
+    await ModelWorld.scan(model)
+    check(model.prepareLater.waiting.isEmpty, "a free Mac: no waiting")
+}
+
+/// What a session leaves to say (AfterPlay): a line that goes by itself, one question at most, the sheet for a save that
+/// couldn't go up.
+@MainActor func afterPlay() async {
+    clean()
+    typealias Ask = AfterPlay
+    check(Ask.question(crashed: false, offersCompatible: true, rated: true, askedBefore: false) == nil, "an ordinary evening with a rated game: nothing to ask")
+    check(Ask.question(crashed: false, offersCompatible: true, rated: false, askedBefore: true) == nil, "nor with one that was asked about once")
+    check(Ask.question(crashed: false, offersCompatible: true, rated: false, askedBefore: false) == .firstRound, "the first one asks how it ran")
+    check(Ask.question(crashed: true, offersCompatible: true, rated: false, askedBefore: false) == .crashed, "a crash comes first, and is the only question")
+    check(Ask.question(crashed: true, offersCompatible: true, rated: true, askedBefore: true) == .crashed, "whatever was said before")
+    check(Ask.question(crashed: true, offersCompatible: false, rated: true, askedBefore: false) == nil, "a crash with nothing to offer asks nothing")
+
+    try? FileManager.default.createDirectory(at: GameLog.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? Data().write(to: GameLog.url)
+    let model = LibraryModel()
+    ModelWorld.steamGame(60, "Evening Game")
+    await ModelWorld.scan(model)
+    guard let evening = game(model, "Evening Game") else { return check(false, "the game is there") }
+    let id = evening.gameID
+
+    // The crash report: only one from the session's end, and none when the player ended it from Nightforge's menu.
+    let now = Date(), dump = evening.installDir.appendingPathComponent("crash.dmp")
+    var round = SessionSummary(game: evening, minutes: 57, totalBefore: 100, startedAt: now.addingTimeInterval(-57 * 60), endedAt: now)
+    func written(_ before: TimeInterval) {
+        try? Data("MDMP".utf8).write(to: dump)
+        try? FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-before)], ofItemAtPath: dump.path)
+    }
+    var asks = await Ask.question(after: round)
+    check(asks == .firstRound, "no report: the first round's question: \(String(describing: asks))")
+    written(5)
+    asks = await Ask.question(after: round)
+    check(asks == .crashed, "a report from its end: it crashed: \(String(describing: asks))")
+    written(40 * 60)
+    asks = await Ask.question(after: round)
+    check(asks == .firstRound, "one it played on after for 40 minutes: no crash")
+    written(5)
+    LaunchHealth.playerQuit(id, at: now.addingTimeInterval(-8))
+    asks = await Ask.question(after: round)
+    check(asks == .firstRound, "ended from Nightforge's menu: what it writes then is no crash of the player's")
+    clean()  // the settings with it
+    ModelWorld.steamGame(60, "Evening Game")
+    written(5)
+
+    // Asked once: after a crash until the player's graphics change, after a first round for good.
+    Ask.noteAsked(.crashed, id)
+    asks = await Ask.question(after: round)
+    check(asks == .firstRound, "left as it is: not asked again with the same graphics")
+    GameOptionsStore.choose(.custom, for: id)
+    asks = await Ask.question(after: round)
+    check(asks == .crashed, "other graphics: asked again")
+    GameOptionsStore.choose(.compatible, for: id)
+    check(!Ask.offersCompatible(evening), "on “Most compatible” already: nothing to offer")
+    GameOptionsStore.save(GameOptions(), for: id)
+    var mac = evening
+    mac.platform = .mac
+    check(!Ask.offersCompatible(mac), "a Mac version has no such setting")
+    Ask.noteAsked(.crashed, id)
+    Ask.noteAsked(.firstRound, id)
+    asks = await Ask.question(after: round)
+    check(asks == nil, "asked about its first round: a line from now on")
+
+    // The line, with Steam's record of the save: under way it stays, then says so in place and goes by itself.
+    let record = Engine.steamRoot.appendingPathComponent("userdata/1/60/remotecache.vdf")
+    func cloud(_ state: Int, _ date: Date) {
+        try? FileManager.default.createDirectory(at: record.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let text = "\"60\"\n{\n\t\"save.dat\"\n\t{\n\t\t\"syncstate\"\t\t\"\(state)\"\n\t}\n}\n"
+        try? text.write(to: record, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: record.path)
+    }
+    let toasts = Toasts.shared
+    cloud(3, now)
+    model.sayAfterPlay(round, question: Task { nil })
+    await until { toasts.current != nil }
+    let first = toasts.current
+    check(first?.message == L10n.t("%@ played", Format.playtime(57)) && first?.note?.symbol == nil && first?.stays == true,
+          "how long, and the save under way: \(String(describing: first))")
+    check(model.sessionSummary == nil, "no sheet for an ordinary round")
+    cloud(1, Date())
+    await until { toasts.current?.stays == false }
+    check(toasts.current?.note == Toasts.Note(L10n.t("Save backed up"), symbol: "checkmark.icloud", good: true), "the save is up: \(String(describing: toasts.current?.note))")
+    check(toasts.current?.id == first?.id, "said in the same line")
+    let start = Date()
+    while toasts.current != nil, Date().timeIntervalSince(start) < 8 { await ModelWorld.settle(50) }
+    check(toasts.current == nil && Date().timeIntervalSince(start) > 3, "it goes by itself after a few seconds: \(Date().timeIntervalSince(start))")
+
+    // The next start takes a waiting line away, and nothing comes after it.
+    cloud(3, now)
+    model.sayAfterPlay(round, question: Task { nil })
+    await until { toasts.current != nil }
+    model.endAfterPlay()
+    check(toasts.current == nil, "the next start: the line goes")
+    cloud(1, Date())
+    await ModelWorld.settle(2300)
+    check(toasts.current == nil && model.sessionSummary == nil, "and stays away")
+
+    // A question: the sheet and no line. Nothing at all in a run of game tests.
+    model.sayAfterPlay(round, question: Task { .firstRound })
+    await until { model.sessionSummary != nil }
+    check(model.sessionSummary?.question == .firstRound && toasts.current == nil, "a question brings the sheet")
+    model.endAfterPlay()
+    check(model.sessionSummary == nil, "the next start closes it")
+    GameTest.active = true
+    model.sayAfterPlay(round, question: Task { .firstRound })
+    await ModelWorld.settle(100)
+    check(model.sessionSummary == nil && toasts.current == nil, "game tests: neither")
+    GameTest.active = false
+
+    // GOG's save that couldn't go up: the sheet, without a question – or the line, with another sheet open.
+    let gog = Game(gameID: GameID(provider: .gog, id: "60"), name: "From GOG", bottle: Engine.bottle, steamRoot: Engine.steamRoot,
+                   steamExeWindowsPath: "", installDir: evening.installDir, sizeOnDisk: 1)
+    round = SessionSummary(game: gog, minutes: 5, totalBefore: 0, startedAt: now, endedAt: now)
+    model.storeSaves[gog.gameID] = .failed
+    model.sayAfterPlay(round, question: Task { nil })
+    await until { model.sessionSummary != nil }
+    check(model.sessionSummary != nil && model.sessionSummary?.question == nil && toasts.current == nil, "the save stayed here: the sheet says so")
+    model.endAfterPlay()
+    // Different saves here and there: the sheet the first time, the line from then on, and the sheet again after they agreed once.
+    model.storeSaves[gog.gameID] = .conflict
+    model.sayAfterPlay(round, question: Task { nil })
+    await until { model.sessionSummary != nil }
+    check(model.sessionSummary != nil && toasts.current == nil, "two different saves: the sheet says so, once")
+    model.endAfterPlay()
+    model.sayAfterPlay(round, question: Task { nil })
+    await until { toasts.current != nil }
+    check(model.sessionSummary == nil && toasts.current?.note == Toasts.Note(L10n.t("Two different saves"), symbol: "exclamationmark.icloud"), "after that the line")
+    toasts.dismiss()
+    model.storeSaves[gog.gameID] = .synced
+    model.sayAfterPlay(round, question: Task { nil })
+    await until { toasts.current != nil }
+    toasts.dismiss()
+    check(AfterPlay.opensSheet(.conflict, gog.gameID), "they agreed since: the next time counts as the first")
+    model.storeSaves[gog.gameID] = .failed
+    model.showingSettings = true
+    model.sayAfterPlay(round, question: Task { nil })
+    await until { toasts.current != nil }
+    check(model.sessionSummary == nil && toasts.current?.note?.symbol == "exclamationmark.icloud", "at something else by then: only the line")
+    model.showingSettings = false
+    toasts.dismiss()
+
+    // "Rate …" in the game's menu, once it has been played or rated.
+    check(!model.menuActions(for: evening).contains(.rate), "never played, never rated: nothing to rate")
+    GameRatings.save(GameRating(good: false, issues: [.stutters, .sound]), for: id)
+    check(model.menuActions(for: evening).contains(.rate), "a rating can be changed")
+    model.perform(.rate, on: evening)
+    check(model.ratingGame?.id == evening.id && model.openSheets == ["ratingGame"], "its sheet: \(model.openSheets)")
+    model.closeAllSheets()
+    check(model.ratingGame == nil, "a quit closes it")
+    check(GameRating(good: false, issues: [.stutters, .sound]).label == "\(L10n.t("With problems")) (\(L10n.t("Stutters")), \(L10n.t("Sound")))", "the answer in a line")
+    toasts.dismiss()
+}
+
 @MainActor func staysOnItsGame() async {
     clean()
     let model = LibraryModel()
@@ -902,6 +1112,8 @@ func scansInLine() {
         quitClosesEverySheet()
         await powerMenu()
         await downloads()
+        await setsUpLater()
+        await afterPlay()
         await staysOnItsGame()
         await marks()
         await twoStores()

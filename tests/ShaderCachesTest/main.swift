@@ -19,6 +19,34 @@ struct ShaderCachesTest {
 
     static func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
+    /// What a start would do with a profile's starting values for a game without a settings file yet, asked as Launcher asks.
+    static func startingValues(_ game: GameID, _ defaults: UserDefaults) -> StartingValues.Step {
+        StartingValues.step(for: GameProfile.IniSetting(root: "GameInstall", path: "settings.ini", section: "Settings", values: ["PresetQuality": "High"], once: true),
+                            file: nil, fileThere: false, done: false, playedBefore: !LaunchPhase.seenSignatures(game, defaults: defaults).isEmpty,
+                            mac: StartingValues.Mac(chip: 5, gpuCores: 16, memoryGB: 24), screenPixels: nil, frameLimit: 60)
+    }
+
+    /// After "Clear shaders" (30.12.2026): the caches are gone, so the next start builds again and says so. But the games have
+    /// been played: up to then the starts were forgotten as well, and starting values could go over the player's own settings.
+    static func clearedGamesCountAsPlayed(_ defaults: UserDefaults, clearAgain: () -> Void) {
+        let dxmt = "dxmt|dxmt@0.80", d3dMetal = "d3dmetal|d3dmetal@3.0"
+        for game in [GameID.steam(550), .steam(570)] {
+            let seen = LaunchPhase.seenSignatures(game, defaults: defaults)
+            check(seen == [LaunchPhase.startedOnce], "\(game.key): what stays is that it was played: \(seen)")
+            check([dxmt, d3dMetal].allSatisfy { LaunchPhase.isFirstStart(game, signature: $0, defaults: defaults) }, "\(game.key): the next start says again that it prepares shaders, on every way")
+            check(startingValues(game, defaults) == .leave(.playedBefore), "\(game.key): no starting values over what the player set")
+        }
+        check(LaunchPhase.seenSignatures(.steam(730), defaults: defaults).isEmpty, "a game never started doesn't count as played")
+        if case .write = startingValues(.steam(730), defaults) {} else { check(false, "and still gets its starting values") }
+
+        LaunchPhase.recordStart(.steam(570), signature: d3dMetal, defaults: defaults)
+        check(!LaunchPhase.isFirstStart(.steam(570), signature: d3dMetal, defaults: defaults), "once started again its shaders are there")
+        check(LaunchPhase.isFirstStart(.steam(570), signature: dxmt, defaults: defaults), "on that way only")
+        clearAgain()
+        clearAgain()
+        check([GameID.steam(550), .steam(570)].allSatisfy { LaunchPhase.seenSignatures($0, defaults: defaults) == [LaunchPhase.startedOnce] }, "clearing again and again changes nothing about it")
+    }
+
     static func main() {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("shader-caches-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -51,7 +79,9 @@ struct ShaderCachesTest {
         check(ShaderCaches.size(folders) >= 8 * 4096, "their size: \(ShaderCaches.size(folders))")
 
         let defaults = TestDefaults.suite("shaders")
-        defaults.set("winecx|dxmt", forKey: "shaders.550")
+        // One start as remembered before 15.11.2026, one on two ways; 730 was never started.
+        defaults.set("winecx|dxmt", forKey: "shaders.steam.550")
+        defaults.set(["dxmt|dxmt@0.80", "d3dmetal|d3dmetal@3.0"], forKey: "shaders.steam.570")
         defaults.set(true, forKey: "library.hidden")
         let freed = ShaderCaches.clear(folders, defaults: defaults)
 
@@ -59,8 +89,8 @@ struct ShaderCachesTest {
         check(ShaderCaches.size(folders) == 0, "the caches are empty")
         check(folders.allSatisfy(exists), "the folders themselves stay for whoever writes there next")
         check([game, manifest, appUICache, otherApp].allSatisfy(exists), "games, manifests, Nightforge's own UI cache and other apps stay")
-        check(defaults.string(forKey: "shaders.550") == nil, "the next start says again that it prepares shaders")
         check(defaults.bool(forKey: "library.hidden"), "other settings stay")
+        clearedGamesCountAsPlayed(defaults) { ShaderCaches.clear(folders, defaults: defaults) }
 
         // MARK: Early translation
         let programs = { (names: [String]) in names.map { URL(fileURLWithPath: "/Games/X/\($0)") } }
@@ -111,21 +141,22 @@ struct ShaderCachesTest {
         // MARK: Upper limit
         let shared = root.appendingPathComponent("limit/dxmt", isDirectory: true)
         let limitDefaults = TestDefaults.suite("translation-limit")
-        limitDefaults.set(["dxmt|dxmt@0.80"], forKey: "shaders.550")
-        limitDefaults.set(["dxmt|dxmt@0.80", "d3dmetal|d3dmetal@3.0"], forKey: "shaders.570")
+        limitDefaults.set(["dxmt|dxmt@0.80"], forKey: "shaders.steam.550")
+        limitDefaults.set(["dxmt|dxmt@0.80", "d3dmetal|d3dmetal@3.0"], forKey: "shaders.steam.570")
         limitDefaults.set(true, forKey: "library.hidden")
         let database = shared.appendingPathComponent("shaders_320.db"), journal = shared.appendingPathComponent("shaders_320.db-wal")
         let lock = shared.appendingPathComponent("shaders_320.db-lock"), other = shared.appendingPathComponent("pipelines/recipe.json")
         write(database, bytes: 600); write(journal, bytes: 300); write(lock, bytes: 0); write(other, bytes: 5000)
         check(ShaderCaches.limitTranslations(in: shared, limit: 1000, defaults: limitDefaults) == 0, "under the limit nothing goes")
         check([database, journal, lock].allSatisfy(exists), "and the files stay")
-        check(limitDefaults.object(forKey: "shaders.550") != nil, "as does what the app remembers")
+        check(LaunchPhase.seenSignatures(.steam(550), defaults: limitDefaults) == ["dxmt|dxmt@0.80"], "as does what the app remembers")
         write(journal, bytes: 500)
         check(ShaderCaches.limitTranslations(in: shared, limit: 1000, defaults: limitDefaults) == 1100, "over the limit, journal counted: all of it")
         check(![database, journal, lock].contains(where: exists), "the file, its journal and its lock go together")
         check(exists(other), "anything else in the folder stays")
-        check(limitDefaults.object(forKey: "shaders.550") == nil, "the next start says again that it prepares shaders")
-        check(limitDefaults.stringArray(forKey: "shaders.570") == ["d3dmetal|d3dmetal@3.0"], "D3DMetal's cache stayed, so does its start")
+        check(LaunchPhase.isFirstStart(.steam(550), signature: "dxmt|dxmt@0.80", defaults: limitDefaults), "the next start says again that it prepares shaders")
+        check(startingValues(.steam(550), limitDefaults) == .leave(.playedBefore), "and the game still counts as played: \(LaunchPhase.seenSignatures(.steam(550), defaults: limitDefaults))")
+        check(LaunchPhase.seenSignatures(.steam(570), defaults: limitDefaults) == ["d3dmetal|d3dmetal@3.0"], "D3DMetal's cache stayed, so does its start")
         check(limitDefaults.bool(forKey: "library.hidden"), "other settings stay")
         check(ShaderCaches.limitTranslations(in: root.appendingPathComponent("nowhere"), limit: 0, defaults: limitDefaults) == 0, "no folder, nothing to do")
         // The real limit, without writing gigabytes: a sparse file.

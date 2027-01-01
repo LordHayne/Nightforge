@@ -236,7 +236,11 @@ final class DriveTakeover: ObservableObject {
             let result = await take(finds, from: drive, model)
             if result.failed { failed = true }
             if result.games.count < finds.count { waits = true }
-            guard !result.games.isEmpty else { continue }
+            guard !result.games.isEmpty else {
+                // Only downloads that stopped part-way: they stand among the downloads, there's nothing to say.
+                if !finds.windowsSteam.isEmpty || !finds.macSteam.isEmpty { model.reload(quiet: true) }
+                continue
+            }
             let taken = Taken(drive: drive.name, games: result.games)
             GameLog.note("Drive takeover: \(taken.games.count) game(s) on \(drive.name) are back without a download: "
                 + taken.games.map { "\($0.name) (\($0.provider.label))" }.joined(separator: ", "))
@@ -283,6 +287,11 @@ final class DriveTakeover: ObservableObject {
         return parts.joined(separator: ", ")
     }
 
+    /// The games the player reads are back when a Steam's library is: not a download that stopped part-way (audit 0.3.3, W5).
+    nonisolated static func back(_ games: [DriveContents.SteamGame], platform: Platform) -> [TakenGame] {
+        games.filter(\.complete).map { TakenGame(name: $0.name, provider: .steam, platform: platform) }
+    }
+
     /// Takes over what `finds` names, store by store. What doesn't work stays as it was – not installed –
     /// and is said in the log.
     private func take(_ finds: DriveFinds, from drive: ExternalDrive, _ model: LibraryModel) async -> (games: [TakenGame], failed: Bool) {
@@ -292,7 +301,7 @@ final class DriveTakeover: ObservableObject {
             do {
                 try await model.takeOverSteamLibrary(on: drive.url)
                 handedOver.insert(DriveLibrary.windowsSteam(on: drive.url).path)
-                games += finds.windowsSteam.map { TakenGame(name: $0.name, provider: .steam, platform: .windows) }
+                games += Self.back(finds.windowsSteam, platform: .windows)
             } catch {
                 failed = true
                 GameLog.note("Drive takeover: Steam's library on \(drive.name) wasn't added: \(error.localizedDescription)")
@@ -302,7 +311,7 @@ final class DriveTakeover: ObservableObject {
             do {
                 try await model.takeOverMacSteamLibrary(on: drive.url)
                 handedOver.insert(DriveLibrary.macSteam(on: drive.url).path)
-                games += finds.macSteam.map { TakenGame(name: $0.name, provider: .steam, platform: .mac) }
+                games += Self.back(finds.macSteam, platform: .mac)
             } catch {
                 failed = true
                 GameLog.note("Drive takeover: Steam for Mac's library on \(drive.name) wasn't added: \(error.localizedDescription)")

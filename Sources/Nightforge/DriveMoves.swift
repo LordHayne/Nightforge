@@ -198,6 +198,10 @@ extension LibraryModel {
                 guard result.status == 0 else {
                     throw EpicError.failed(Legendary.spoken(result.error, code: result.status))
                 }
+                // "move <app> <folder> --skip-move", or back again when one of the game's parts wouldn't.
+                let name = game.installDir.lastPathComponent, new = base.appendingPathComponent(name, isDirectory: true)
+                let back = arguments[2] != base.path
+                self.epic.recordMove(from: back ? new : game.installDir, to: back ? game.installDir : new)
             }
         case (.gog, _):
             // gogdl keeps no list of where games are: Nightforge's own record learns the new place.

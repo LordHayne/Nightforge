@@ -403,6 +403,7 @@ struct StartRulesTest {
         defer { try? FileManager.default.removeItem(at: dead) }
         StartEvidence.note(.started, game: .epic("deadisland2"), way: "d3dmetal", known: false, to: dead)
         StartEvidence.note(.ended, game: .epic("deadisland2"), way: "d3dmetal", reason: "crash report after its first picture", picture: true, seconds: 172, to: dead)
+        check(StartEvidence.proofs(StartEvidence.load(from: dead))["epic.deadisland2"]?.picture.isEmpty == true, "… and its picture speaks for no way")
         StartEvidence.note(.started, game: .epic("deadisland2"), way: "d3dmetal", known: true, to: dead)
         check(StartEvidence.summary(StartEvidence.load(from: dead)).firstWay == 0, "a later start on that way, found proven, doesn't make it a hit")
 

@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-clang -O2 -Wall -Wextra -Werror -I wrapper -o "$WORK/rules" tests/D3DMetalPaceTest/rules.c wrapper/d3dmetal-pace-rules.c wrapper/d3dmetal-registers.c
+clang -O2 -Wall -Wextra -Werror -framework CoreFoundation -I wrapper -o "$WORK/rules" tests/D3DMetalPaceTest/rules.c wrapper/d3dmetal-pace-rules.c wrapper/d3dmetal-registers.c
 "$WORK/rules"
 
 # The app's side of it: the whole app except its entry point, plus the test driver.

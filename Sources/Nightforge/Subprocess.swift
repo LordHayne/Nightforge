@@ -202,6 +202,18 @@ enum ProcessList {
     nonisolated(unsafe) private static var downUntil = Date.distantPast
     nonisolated(unsafe) private static var lastGood: [String: (text: String, date: Date)] = [:]
 
+    /// Names as they are: without a locale, as an app from the Dock has none, `ps` writes "ü" as "M-CM-<", and no game in such
+    /// a folder was found by it (31.12.2026).
+    private static var environment: [String: String] {
+        CleanEnvironment.inherited.filter { $0.key != "LC_ALL" }.merging(["LC_CTYPE": "UTF-8"]) { $1 }
+    }
+
+    /// How a program may write `text`: with "ü" as one character or as two. For the scripts, whose grep and awk compare bytes.
+    static func spellings(_ text: String) -> [String] {
+        let one = text.precomposedStringWithCanonicalMapping, two = text.decomposedStringWithCanonicalMapping
+        return Array(one.utf8) == Array(two.utf8) ? [text] : [one, two]
+    }
+
     /// `ps -axo <columns>`: the answer, or why there is none. `allowOld`: during a pause the last good answer
     /// (not ten minutes old) in its place, marked as old. The answer "nothing" is `.fresh("")`, never
     /// `.unavailable`: whoever concludes from an empty list ("the game has ended", "Steam isn't running") has
@@ -213,7 +225,7 @@ enum ProcessList {
         }
         let down = lock.withLock { Date() < downUntil }
         if !down {
-            let result = Subprocess.run(program, ["-axo", columns], capture: true, timeout: timeout, grace: 0.5)
+            let result = Subprocess.run(program, ["-axo", columns], environment: environment, capture: true, timeout: timeout, grace: 0.5)
             if result.launched, !result.timedOut {
                 lock.withLock { lastGood[columns] = (result.text, Date()) }
                 return .fresh(result.text)

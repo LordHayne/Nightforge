@@ -11,7 +11,7 @@ import Foundation
 /// or without Nightforge, it opens the page as Wine would.
 enum PageCatch {
     static var folder: URL { Engine.supportDir.appendingPathComponent("GamePages", isDirectory: true) }
-    static let scriptName = "open-page.sh", noteName = "playing", pageName = "page"
+    static let scriptName = "open-page.sh", noteName = "playing", pageName = "page", openedName = "opened"
 
     /// Hidden switch, on unless set to false: the way out should a game need its page at once.
     static let key = "console.catchPages"
@@ -37,11 +37,31 @@ enum PageCatch {
               if printf '%s\\n' "$1" > "$folder/\(pageName).$$" && mv -f "$folder/\(pageName).$$" "$folder/\(pageName)"; then
                 exit 0
               fi
-            fi ;;
+            fi
+            /usr/bin/touch "$folder/\(openedName)" ;;
         esac
         exec "${NIGHTFORGE_OPEN:-/usr/bin/open}" "$@"
 
         """
+
+    /// How long a browser may take to come forward with a page, started for it included.
+    static let browserComesWithin: TimeInterval = 20
+
+    /// Whether a Windows program has just sent a page to the browser: the script leaves a mark as it does, without the address.
+    /// A browser also comes to the front because the game let go of it for a moment (My Time at Sandrock building its full
+    /// screen, 1.1.2027: a line told of a page the game had never opened).
+    static func opened(in folder: URL = folder, now: Date = Date()) -> Bool {
+        var info = stat()
+        guard lstat(folder.appendingPathComponent(openedName).path, &info) == 0 else { return false }
+        let ago = now.timeIntervalSince1970 - TimeInterval(info.st_mtimespec.tv_sec)
+        return ago >= -1 && ago <= browserComesWithin
+    }
+
+    /// Whether the browser that came has a page of this game's; nil where its pages don't pass the script: a Mac version, a
+    /// game in one of the player's own bottles, the switch off.
+    static func page(windowsGame: Bool, builtIn: Bool, allowed: Bool = allowed(), opened: @autoclosure () -> Bool = opened()) -> Bool? {
+        windowsGame && builtIn && allowed ? opened() : nil
+    }
 
     /// Puts the script there, or a newer one. False when it can't be.
     static func install(in folder: URL = folder) -> Bool {
@@ -141,8 +161,19 @@ enum PageCatch {
 
     static let saidKey = "console.pageSaid"
 
-    /// The line over the game comes once per game; from then on the page waits in the menu without a word.
-    static func says(_ game: String, defaults: UserDefaults = .standard) -> Bool {
+    /// Epic asks once for each game whether it may know who plays. A game can stand still until that's answered: Spirit of the
+    /// North took the stick and no button, and nothing on the screen said why (the user, 1.1.2027). Epic's sign-in pages lie
+    /// under /id and /activate.
+    static func asksPermission(_ page: URL, of store: Provider) -> Bool {
+        guard store == .epic, let host = page.host?.lowercased(), host == "epicgames.com" || host.hasSuffix(".epicgames.com") else { return false }
+        return ["id", "activate"].contains(page.pathComponents.first { $0 != "/" })
+    }
+
+    /// The line over the game comes once per game; from then on the page waits in the menu without a word. A page the game
+    /// needs is said at every start until it doesn't come any more. In a game test nobody reads it, so it doesn't count.
+    static func says(_ game: String, needed: Bool = false, test: Bool = false, defaults: UserDefaults = .standard) -> Bool {
+        if test { return false }
+        if needed { return true }
         var said = defaults.stringArray(forKey: saidKey) ?? []
         guard !said.contains(game) else { return false }
         said.append(game)

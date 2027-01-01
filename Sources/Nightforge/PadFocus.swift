@@ -14,6 +14,8 @@ final class PadFocus: ObservableObject {
         weak var view: NSView?
         var enabled: Bool
         var activate: () -> Void
+        /// False for one that is only read (a line with a hint, a block of the report): the bar names no A there.
+        var presses = true
         /// Left/right on a switch or picker change its value instead of moving on.
         var adjust: ((Int) -> Void)?
         /// Where the highlight starts in its window: a dialog's default answer, like Return.
@@ -31,7 +33,13 @@ final class PadFocus: ObservableObject {
     private var scrollingOn = false
     private var items: [String: Item] = [:]
 
-    func register(_ id: String, _ item: Item) { items[id] = item }
+    func register(_ id: String, _ item: Item) {
+        let before = items[id]?.enabled
+        items[id] = item
+        // The button just pressed may have nothing left to do (Settings' "Clear"): the bar drops its A. A moment later, as below.
+        guard id == focused, let before, before != item.enabled else { return }
+        DispatchQueue.main.async { [weak self] in self?.objectWillChange.send() }
+    }
 
     /// Only when `view` still holds the id: a control rebuilt under the same id keeps its place. The highlight itself goes a
     /// moment later: SwiftUI calls this while it takes a window's views down, and a change published in the middle of that
@@ -50,9 +58,9 @@ final class PadFocus: ObservableObject {
 
     /// The usable controls in sight in `window`, with their frames in window coordinates (y up) – only
     /// those in `zone` when one is given.
-    private func entries(in window: NSWindow, zone: PadZone? = nil) -> [(id: String, item: Item, frame: CGRect)] {
+    private func entries(in window: NSWindow, zone: PadZone? = nil, enabled: Bool = true) -> [(id: String, item: Item, frame: CGRect)] {
         items.compactMap { id, item in
-            guard item.enabled, zone == nil || item.zone == zone, let view = item.view, view.window === window,
+            guard item.enabled == enabled, zone == nil || item.zone == zone, let view = item.view, view.window === window,
                   !view.isHiddenOrHasHiddenAncestor, view.visibleRect.width > 0 else { return nil }
             return (id, item, view.convert(view.bounds, to: nil))
         }
@@ -80,6 +88,10 @@ final class PadFocus: ObservableObject {
     /// Whether the highlight stands on a control of `window` the pad reaches. `focused` alone doesn't say so: a dialog that
     /// closed by itself left its id there, and the bar named a B that did nothing (Thomas at the TV, 24.12.2026).
     func stands(in window: NSWindow?) -> Bool { window.map { focusedItem(in: $0) != nil } ?? false }
+
+    /// Whether A does something where the highlight is, in whichever window: not on a control with nothing to do any more,
+    /// nor on one that is only read.
+    var canPress: Bool { focused.flatMap { items[$0] }.map { $0.enabled && $0.presses } ?? false }
 
     /// Drops a highlight whose control has left its window. One only scrolled out of sight keeps it.
     func dropLost() {
@@ -155,11 +167,15 @@ final class PadFocus: ObservableObject {
     /// `zone`: only between the controls there (an open panel), entering it when the highlight is elsewhere.
     /// Up and down, a list or page that scrolls follows the highlight (`follow`), everywhere but where the caller hands on
     /// to the games itself (`follows: false`: Home, the library's chips above the covers).
+    /// `rows`: each row of such a page in turn (`nextRow`). Not a game's page, whose card beside the buttons isn't between them
+    /// and the page's first button: up from Play it went there, and down again never came back to Play (31.12.2026).
     @discardableResult
-    func move(dx: Int, dy: Int, in window: NSWindow, within zone: PadZone? = nil, follows: Bool = true) -> Bool {
+    func move(dx: Int, dy: Int, in window: NSWindow, within zone: PadZone? = nil, follows: Bool = true, rows: Bool = true) -> Bool {
         let all = entries(in: window, zone: zone)
         guard !all.isEmpty else { return false }
-        guard let current = all.first(where: { $0.id == focused }) else {
+        // One that has nothing to do any more keeps its place: on from there, not from the top again (30.12.2026, after "Clear").
+        guard let current = all.first(where: { $0.id == focused })
+                ?? entries(in: window, zone: zone, enabled: false).first(where: { $0.id == focused }) else {
             if let preferred = all.first(where: { $0.item.preferred }) {
                 focused = preferred.id
                 return true
@@ -173,21 +189,38 @@ final class PadFocus: ObservableObject {
             focused = start?.id
             return start != nil
         }
-        if dx != 0, let adjust = current.item.adjust {
+        if dx != 0, current.item.enabled, let adjust = current.item.adjust {
             adjust(dx)
             return true
         }
-        if follows, let moved = follow(current, dy: dy, in: window, zone: zone) { return moved }
+        if follows, let moved = follow(current, dy: dy, in: window, zone: zone, rows: rows) { return moved }
         guard let best = nearest(from: current, among: all, dx: dx, dy: dy) else { return false }
-        focused = best
+        focused = follows && rows && dy != 0 ? rowByRow(from: current, among: all, dy: dy) ?? best : best
         return true
+    }
+
+    /// Up or down on a page too short to scroll (Settings' first tab), or into one from outside it (its tabs): the next row
+    /// there, as `near` has it on a longer one. nil: nothing further that way on either page.
+    private func rowByRow(from current: (id: String, item: Item, frame: CGRect), among all: [(id: String, item: Item, frame: CGRect)], dy: Int) -> String? {
+        /// The outermost: a row that only runs sideways lies in the page's own.
+        func page(_ view: NSView?) -> NSView? {
+            var scroll = view?.enclosingScrollView
+            while let outer = scroll?.enclosingScrollView { scroll = outer }
+            return scroll?.documentView
+        }
+        let best = nearest(from: current, among: all, dx: 0, dy: dy)
+        for page in [page(current.item.view), page(best.flatMap { items[$0]?.view })].compactMap({ $0 }) {
+            let row = nextRow(from: current.frame, among: all.filter { $0.id != current.id && $0.item.view?.isDescendant(of: page) == true }, dy: dy)
+            if let next = nearest(from: current, among: row, dx: 0, dy: dy) { return next }
+        }
+        return nil
     }
 
     /// Up or down in a list or page that scrolls: the highlight goes on to the next control in it, in sight or not, and
     /// what scrolls follows. Where the next one is far off or isn't there yet (a long text, a form's rows, which are built
     /// as they come into sight), it scrolls on, and the highlight goes to what that brought. nil: nothing more in there that
     /// way, or the control is in nothing that scrolls.
-    private func follow(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in window: NSWindow, zone: PadZone?) -> Bool? {
+    private func follow(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in window: NSWindow, zone: PadZone?, rows: Bool) -> Bool? {
         guard dy != 0, let list = current.item.view.flatMap(PageScroll.around) else { return nil }
         if scrollingOn { return true }
         // Scrolled out of sight with the right stick, and the step goes its way: it comes back first.
@@ -197,7 +230,7 @@ final class PadFocus: ObservableObject {
             arrive(current.id)
             return true
         }
-        let next = near(current, dy: dy, in: list, of: window, zone: zone)
+        let next = near(current, dy: dy, in: list, of: window, zone: zone, rows: rows)
         if PadRules.scrollsFirst(dy: dy, moreThatWay: list.hasMore(down: dy > 0), targetInList: next != nil) {
             list.move(by: CGFloat(dy) * list.visibleHeight * 0.45, animated: true)
             scrollingOn = true
@@ -206,7 +239,7 @@ final class PadFocus: ObservableObject {
                 scrollingOn = false
                 guard focused == current.id, let view = items[current.id]?.view, view.window === window else { return }
                 let now = (id: current.id, item: current.item, frame: view.convert(view.bounds, to: nil))
-                if let next = near(now, dy: dy, in: list, of: window, zone: zone) { arrive(next) }
+                if let next = near(now, dy: dy, in: list, of: window, zone: zone, rows: rows) { arrive(next) }
             }
             return true
         }
@@ -222,24 +255,43 @@ final class PadFocus: ObservableObject {
     }
 
     /// The next control that way in what scrolls: in sight, or no more than about half a view further.
-    private func near(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in list: PageScroll, of window: NSWindow, zone: PadZone?) -> String? {
+    private func near(_ current: (id: String, item: Item, frame: CGRect), dy: Int, in list: PageScroll, of window: NSWindow, zone: PadZone?, rows: Bool) -> String? {
         let inside = items.compactMap { id, item -> (id: String, item: Item, frame: CGRect)? in
             guard item.enabled, zone == nil || item.zone == zone, let view = item.view, view.window === window, view.bounds.width > 0,
                   !view.isHiddenOrHasHiddenAncestor, view.isDescendant(of: list.document) else { return nil }
             return (id, item, view.convert(view.bounds, to: nil))
         }
-        guard let next = nearest(from: current, among: inside, dx: 0, dy: dy).flatMap({ id in inside.first { $0.id == id } }) else { return nil }
+        let row = rows ? nextRow(from: current.frame, among: inside.filter { $0.id != current.id }, dy: dy) : []
+        guard let next = nearest(from: current, among: row.isEmpty ? inside : row, dx: 0, dy: dy).flatMap({ id in inside.first { $0.id == id } }) else { return nil }
         let gap = abs(next.frame.midY - current.frame.midY) - (next.frame.height + current.frame.height) / 2
         // Not visibleRect: a view that doesn't clip reports the window's part there, wherever it lies itself.
         let inSight = list.clip.convert(list.clip.bounds, to: nil).intersects(next.frame)
         return inSight || gap < list.visibleHeight * 0.6 ? next.id : nil
     }
 
-    /// The nearest control from `current` in that direction; straying sideways costs more than distance.
+    /// The controls of the next row that way, in a list that scrolls: each row in turn. By distance alone the narrow button at
+    /// a row's right edge lost to the wide row behind it, and the pad never reached Settings' "Clear" for the shader caches
+    /// from either side (30.12.2026).
+    private func nextRow(from frame: CGRect, among all: [(id: String, item: Item, frame: CGRect)], dy: Int) -> [(id: String, item: Item, frame: CGRect)] {
+        func along(_ other: CGRect) -> CGFloat { (frame.midY - other.midY) * CGFloat(dy) }  // window y grows upward
+        let beyond = all.filter { along($0.frame) > 4 && !PadRules.sameRow($0.frame, frame) }
+        guard let first = beyond.min(by: { along($0.frame) < along($1.frame) }) else { return [] }
+        return beyond.filter { PadRules.sameRow($0.frame, first.frame) }
+    }
+
+    /// The nearest control from `current` in that direction; straying sideways costs more than distance. Left and right stay in
+    /// their own row while it goes on, however far its next control is, and never lead into the top bar or out of it: in the
+    /// library on the TV, right from "All games" went up to "Library" and from there on, before the chips at the row's other
+    /// end (the user, 1.1.2027). Up is up.
     private func nearest(from current: (id: String, item: Item, frame: CGRect), among all: [(id: String, item: Item, frame: CGRect)],
                          dx: Int, dy: Int) -> String? {
         let from = current.frame
-        let best = all.filter { $0.id != current.id }.compactMap { other -> (String, CGFloat)? in
+        var others = all.filter { $0.id != current.id }
+        if dx != 0 {
+            let row = others.filter { PadRules.sameRow($0.frame, from) && ($0.frame.midX - from.midX) * CGFloat(dx) > 4 }
+            others = row.isEmpty ? others.filter { ($0.item.zone == .top) == (current.item.zone == .top) } : row
+        }
+        let best = others.compactMap { other -> (String, CGFloat)? in
             let along: CGFloat, across: CGFloat
             if dx != 0 {
                 along = (other.frame.midX - from.midX) * CGFloat(dx)
@@ -283,12 +335,12 @@ extension View {
     /// The controls in here belong to `zone`.
     func padZone(_ zone: PadZone) -> some View { environment(\.padZone, zone) }
 
-    /// Makes a control reachable with the pad. `activate` is what A does on it; `adjust`, for
+    /// Makes a control reachable with the pad. `activate` is what A does on it, nil for one that is only read; `adjust`, for
     /// switches and pickers, what left/right do. `shape` is the highlight's corner radius;
     /// `preferred` marks a dialog's default answer, where the highlight starts. `ring: false` for a
     /// control that draws the highlight itself (a launcher card).
     func padFocus(_ id: String, enabled: Bool = true, cornerRadius: CGFloat = 10, preferred: Bool = false, ring: Bool = true,
-                  activate: @escaping () -> Void, adjust: ((Int) -> Void)? = nil) -> some View {
+                  activate: (() -> Void)?, adjust: ((Int) -> Void)? = nil) -> some View {
         modifier(PadFocusModifier(id: id, enabled: enabled, cornerRadius: cornerRadius, preferred: preferred, ring: ring,
                                   activate: activate, adjust: adjust))
     }
@@ -317,7 +369,7 @@ private struct PadFocusModifier: ViewModifier {
     let cornerRadius: CGFloat
     let preferred: Bool
     let ring: Bool
-    let activate: () -> Void
+    let activate: (() -> Void)?
     let adjust: ((Int) -> Void)?
     @ObservedObject private var focus = PadFocus.shared
     @Environment(\.padReachable) private var reachable
@@ -347,14 +399,14 @@ private struct PadAnchor: NSViewRepresentable {
     let enabled: Bool
     let preferred: Bool
     let zone: PadZone?
-    let activate: () -> Void
+    let activate: (() -> Void)?
     let adjust: ((Int) -> Void)?
 
     func makeNSView(context: Context) -> NSView { NSView() }
 
     func updateNSView(_ view: NSView, context: Context) {
         view.identifier = NSUserInterfaceItemIdentifier(id)
-        PadFocus.shared.register(id, .init(view: view, enabled: enabled, activate: activate, adjust: adjust,
+        PadFocus.shared.register(id, .init(view: view, enabled: enabled, activate: activate ?? {}, presses: activate != nil, adjust: adjust,
                                            preferred: preferred, zone: zone))
     }
 

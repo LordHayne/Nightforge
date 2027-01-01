@@ -72,6 +72,7 @@ struct LibraryView: View {
 
             // Not for the pad: what a message offers is also where it belongs (Home, the library, the downloads).
             ToastHost()
+                .environment(\.consoleMetrics, model.consoleSurface ? metrics : nil)
                 .padReachable(false)
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { window = $0 }
@@ -176,6 +177,9 @@ struct LibraryView: View {
         }
         .sheet(item: $model.sessionSummary) { summary in
             SessionSummarySheet(summary: summary)
+        }
+        .sheet(item: $model.ratingGame) { game in
+            RateSheet(game: game)
         }
         .sheet(item: $model.failedLaunch) { failed in
             FailedLaunchSheet(failed: failed)
@@ -434,7 +438,7 @@ private struct HomeLevel: View {
                         VStack(alignment: .leading, spacing: 0) {
                             Spacer(minLength: 24)
                             if model.showsFirstStart {
-                                SetupView(setup: model.setup, macSteam: model.macSteamPrep)
+                                SetupView(setup: model.setup, macSteam: model.macSteamPrep, hasGames: !model.allGames.isEmpty)
                                     .padding(.horizontal, Theme.gutter)
                             } else if !model.isScanning {
                                 EmptyLibrary()
@@ -1672,7 +1676,7 @@ struct GameDetail: View {
 
             if !compact, here(.rest) {
                 CompatibilityNote(compatibility: model.compatibility(of: game),
-                                  reasonShownBelow: game.antiCheatBlock?.notYet != nil || game.antiCheatBlock?.otherLauncher != nil || game.isVROnly)
+                                  reasonShownBelow: game.antiCheatBlock != nil || game.isVROnly)
             }
             if !compact, here(.rest), !game.addOns.isEmpty {
                 Label(AddOns.line(game.addOns), systemImage: "puzzlepiece.extension")
@@ -1912,6 +1916,7 @@ private struct StageKicker: View {
             text = L10n.t("Recommended to start")
             prominent = true
         case .played:
+            guard HomeRail.continues(game) else { return nil }  // pinned or on its way, never played
             text = game.playtimeMinutes.map { $0 > 0 ? L10n.t("Continue playing · %@", Format.playtime($0)) : L10n.t("Continue playing") }
                 ?? L10n.t("Continue playing")
             prominent = false
@@ -2583,13 +2588,14 @@ private struct HintBar: View {
         state.controller = controller
         state.toast = toasts.current?.action?.label
         state.highlight = stands ? focus.focused : nil
-        state.highlightAnywhere = focus.focused != nil
+        state.highlightAnywhere = focus.canPress
         state.hero = model.heroGame.map { $0.install == .inStore ? .store : .owned }
         state.selected = model.selected.map { $0.install == .inStore ? .store : .owned }
         state.firstStart = model.showsFirstStart
         if model.showsFirstStart {
             state.setupConfirm = SetupModel.confirmAction(stage: model.setup.stage, phase: model.setup.phase)?.label
-            state.setupBack = SetupModel.backAction(stage: model.setup.stage, replay: model.setup.isReplay)?.label
+            state.setupBack = SetupModel.backAction(stage: model.setup.stage, replay: model.setup.isReplay,
+                                                    hasGames: !model.allGames.isEmpty)?.label
         }
         state.gameOn = model.gameOnScreen
         state.letterJump = model.offersLetterJump

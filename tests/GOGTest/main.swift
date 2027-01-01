@@ -558,17 +558,7 @@ struct GOGTest {
         check(GOGSaves.windowsUser(in: prefix, macUser: "me").path == prefix.appendingPathComponent("drive_c/users/me").path, "the player's own folder, not a second one beside it")
         let store = (try? String(contentsOfFile: "Sources/Nightforge/GOGStore.swift", encoding: .utf8)) ?? ""
         check(store.contains("windowsUser: GOGSaves.windowsUser(in: Engine.prefix)"), "and the sync goes by it")
-        // What a sync came to: gogdl ends one it left undone like one it did (gogdl 1.4.0, saves.py).
-        let uploaded = "[SAVES] INFO: Local files: 3\n[SAVES] INFO: Uploading files\n[SAVES] INFO: Done\n"
-        check(GOGSaves.synced(status: 0, output: "1766591000.123456", log: uploaded) == .done(1766591000.123456), "a sync that ran: its time for the next one")
-        check(GOGSaves.synced(status: 0, output: "1766591000.5\n", log: "[SAVES] INFO: Nothing to do\n") == .done(1766591000.5), "nothing to do is done too")
-        let conflict = "[SAVES] INFO: Local files: 3\n[SAVES] WARNING: Files in conflict force downloading or uploading of files\n[SAVES] INFO: Done\n"
-        check(GOGSaves.synced(status: 0, output: "1766591000.5", log: conflict) == .conflict(1766591000.5),
-              "changed here and in the cloud: gogdl moved nothing – not a sync that's done")
-        check(GOGSaves.synced(status: 0, output: "[SAVES] WARNING: Files in conflict force downloading or uploading of files\n1766591000.5", log: "")
-              == .conflict(1766591000.5), "the same when its log comes with its answer")
-        check(GOGSaves.synced(status: 1, output: "1766591000.5", log: "") == .failed && GOGSaves.synced(status: 0, output: "", log: uploaded) == .failed
-              && GOGSaves.synced(status: 0, output: "Traceback (most recent call last)", log: "") == .failed, "an error code, or no time: failed")
+        // What goes up and what comes: tests/CloudSyncTest.
     }
 
     static func machO() {
@@ -744,6 +734,8 @@ struct GOGTest {
         try? fm.createDirectory(at: GOGDL.logsDir, withIntermediateDirectories: true)
         try? Data("[PROGRESS] INFO: = Progress: 100.00 900/900, Running for: 00:00:10, ETA: 00:00:00\n\(GOGDL.endMark)0\n".utf8)
             .write(to: GOGDL.log(for: "1453375253"))
+        let begun = Date(timeIntervalSinceNow: -600)
+        try? JSONEncoder().encode(CloudSaveRecords(loading: ["1453375253": begun])).write(to: gogFolder.appendingPathComponent("cloud.json"))
         let later = GOGStore()
         let afterDownload = await later.library()
         let stardewNow = afterDownload.first { $0.gameID == .gog("1453375253") }
@@ -751,6 +743,10 @@ struct GOGTest {
               "the finished download is on the Mac, as its Mac version: \(String(describing: stardewNow?.install))")
         check(stardewNow?.sizeOnDisk == 900 && stardewNow?.pendingUpdate == nil, "with its size, and up to date")
         check(!fm.fileExists(atPath: GOGDL.log(for: "1453375253").path), "its log is gone")
+        func cloudNotes() -> CloudSaveRecords? { try? JSONDecoder().decode(CloudSaveRecords.self, from: Data(contentsOf: gogFolder.appendingPathComponent("cloud.json"))) }
+        check(cloudNotes()?.loaded["1453375253"]?.contains(begun + 300) == true && cloudNotes()?.loading.isEmpty == true, "a save it brought along is known as such")
+        if let stardewNow { later.recordStart(stardewNow) }
+        check(cloudNotes()?.loaded.isEmpty == true, "until it is started")
 
         // A download that failed while Nightforge was away: said once, and out of the line.
         try? JSONEncoder().encode([GOGJob(id: "1999", platform: .windows)]).write(to: gogFolder.appendingPathComponent("downloads.json"))

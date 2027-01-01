@@ -1188,3 +1188,33 @@ kopieren (die Datei hat einen zweiten Namen in `Nightforge Game.app/Contents/Mac
 - [ ] **J4. Zeiger (5 min, Dead Island 2 oder ein anderes Spiel mit gefangener Maus, nur Pad).** **Sehen:** kein Zeiger im Bild; Maus
   bewegen → Zeiger da; Maus ruhen lassen, Pad benutzen → wieder weg. Protokoll „Pointer: moved out …“ am Vorhang; holt
   das Spiel den Zeiger selbst zurück (REANIMAL und andere mit Unreals CommonUI), steht dort einmal „the game sets it itself, left to it“.
+
+## Block O: Cloud-Abgleich bei GOG und Epic (`claude/spielstand-cloud-05`, gut 60 min, zu 0.4.1 und 0.5)
+
+Was die Programme allein tun, ist gegen einen eigenen Server belegt (`tests/CloudSyncTest/probe.sh`). Hier geht es um die echten Stores: ob gogdls Protokoll und legendarys Liste dort genauso aussehen. **Nie ein Spiel nehmen, an dessen Stand etwas liegt.**
+
+- [ ] **O1. Spiele aussuchen.** Je ein GOG- und ein Epic-Spiel mit Cloud-Ständen, das noch **nie** gespielt wurde, am besten ein kleines kostenloses. Vorher in GOG Galaxy oder auf Epics Seite nachsehen, dass dort kein Stand liegt. Liegt einer da, ein anderes Spiel nehmen.
+      `K` ist der Datenordner von Nightforge. Notieren: `ls "$K/Backups"`.
+- [ ] **O2. Erste Runde mit Netz.** Installieren, starten, einmal speichern, beenden. **Bestanden:** Danach steht „Spielstand gesichert“, in `K/GOG/cloud.json` oder `K/Epic/cloud.json` hat das Spiel Einträge unter `here` und `there`, und in
+      `wine.log` steht keine Zeile „GOG's saves of …“ oder „Epic's saves of …“. Den Weg vom Beenden bis zum grünen Zeichen stoppen: Er enthält jetzt einen Download der Stände.
+- [ ] **O3. Zweite Runde.** Starten, weiterspielen, speichern, beenden. Wieder „Spielstand gesichert“, kein Konflikt. Der Start darf nicht spürbar länger dauern als vorher.
+- [ ] **O4. Neu installiert, erster Start ohne Netz (der Fall, um den es geht).** Spiel über Nightforge entfernen. Seinen Spielstandordner (`folder` in `cloud.json`), falls er noch da ist, umbenennen (`mv ORDNER ORDNER.runde3`), nicht löschen.
+      Neu laden, WLAN aus, starten, **neu anfangen**, unter demselben Speicherplatz sichern, beenden. WLAN an, noch eine kurze Runde.
+      **Bestanden:** „Auf diesem Mac und bei GOG liegen verschiedene Spielstände. Beide bleiben, wie sie sind.“, in `wine.log` „changed here and in the cloud – nothing moves, both stay“, ein neuer Ordner in `Backups/` mit dem Stand dieses Macs.
+      Beim nächsten Mal nur die Zeile unten, nicht wieder das Blatt.
+- [ ] **O5. Die Cloud ist noch da.** Nightforge beenden, den Spielstandordner in `ORDNER.runde4` umbenennen, das Spiel **mit** Netz starten. **Bestanden:** Der Stand aus O3 ist im Spiel, nicht der neue Anfang aus O4.
+- [ ] **O6. Beenden während des Abgleichs.** Nach einer Runde sofort ⌘Q. **Bestanden:** Nightforge sagt, dass es noch auf den Spielstand wartet, und geht dann von selbst; `wine.log`: „waits, at most 30 s: a save is on its way“. Ein zweites ⌘Q geht sofort.
+- [ ] **O7. Epic mit Ständen im Spielordner, falls eines da ist.** In legendarys `installed.json` liegt `save_path` im Ordner des Spiels. Nach einem Start enthält der Ordner in `Backups/` nur Stände, keine Spieldateien.
+- [ ] **O8. Nightforge ist beim Ende nicht da.** Das GOG- oder Epic-Spiel starten, Nightforge beenden, weiterspielen, speichern, das Spiel beenden. Nightforge öffnen und eine Minute warten. **Bestanden:** In `cloud.json` steht beim Spiel
+      `open` auf `false`, und der Stand liegt in der Cloud (GOG Galaxy oder ein zweiter Rechner, falls zur Hand). Danach ein Start: kein Konflikt, nicht länger als sonst.
+- [ ] **O9. Windows- und Mac-Version (nur GOG, falls ein Spiel beide hat).** Die Windows-Version spielen und speichern, über Nightforge entfernen, die Mac-Version laden und starten. **Bestanden:** Der Stand der Windows-Version ist da, oder das Spiel
+      meldet einen Konflikt; nie ist nach der Runde der Stand in der Cloud kleiner als vorher.
+- [ ] **O10. Umzug (falls ein Spiel seine Stände im Spielordner hat).** Auf ein anderes Laufwerk verschieben, starten, speichern, beenden. **Bestanden:** „Spielstand gesichert“, kein Konflikt.
+- [ ] **O11. Von 0.4.0 herüber (mit einem dritten, nie gespielten Spiel, solange 0.4.0 noch installiert ist).** In 0.4.0 eine Runde mit Netz spielen und speichern. Noch einmal mit Netz starten, dann WLAN aus, weiterspielen, speichern, beenden.
+      Die neue Fassung einspielen, WLAN an, das Spiel starten. **Bestanden:** kein Konflikt, der letzte Stand ist im Spiel und nach der Runde „Spielstand gesichert“; der neueste Ordner des Spiels in `Backups/` enthält `Cloud` mit dem Stand davor.
+- [ ] **O12. Update mit Ständen im Spielordner (falls ein Spiel sie dort hat: `folder` in `cloud.json` liegt im Ordner des Spiels).** WLAN aus, weiterspielen, speichern, beenden. Nightforge beenden. Ein Update vortäuschen: in `K/GOG/installed.json`
+      beim Spiel `build`, bei Epic in legendarys `installed.json` `version` auf einen anderen Wert setzen (vorher eine Kopie der Datei; Epic lädt dann das ganze Spiel neu, also ein kleines nehmen). WLAN an, Nightforge öffnen, „Aktualisieren & spielen“.
+      **Bestanden:** Im neuesten Ordner des Spiels in `Backups/` liegt der Stand der Runde ohne Netz, er ist im Spiel, und nach der Runde steht „Spielstand gesichert“. Er ist schon in der Cloud, bevor das Update lädt (`open` in `cloud.json` steht dann auf `false`). Ob ein echtes Update dort eine eigene Datei ablegt, zeigt das nicht; das belegt nur `tests/CloudSyncTest`.
+- [ ] **O13. Danach.** Diese Spiele entfernen. Aus `Backups/` nur ihre Ordner löschen, dazu `ORDNER.runde3` und `ORDNER.runde4`.
+
+**Rot, sofort aufhören:** Ein Stand, der in O2 oder O3 hochging, ist in O5 nicht mehr da. Dann nichts weiter starten; der Stand liegt in `ORDNER.runde3`, die letzten auch in `Backups/`. Das Protokoll sichern.

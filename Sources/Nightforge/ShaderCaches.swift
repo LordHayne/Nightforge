@@ -3,7 +3,7 @@ import Foundation
 /// The shaders translated for this Mac: Steam's caches in each Windows library (Vulkan pipelines),
 /// DXMT's, DXVK's state caches and KosmicKrisp's own, and the Metal caches macOS keeps for games under
 /// Wine (D3DMetal, MoltenVK, KosmicKrisp). All of it rebuilds itself – the next start of each game just
-/// takes longer.
+/// takes longer. What nobody needs any more goes by itself (ShaderTidy); "Clear shaders" takes all of it.
 ///
 /// Where each engine keeps them, and what may take them (30.11.2026):
 /// - D3DMetal: `<DARWIN_USER_CACHE_DIR>/d3dm/<exe>/shaders.cache`, Metal's own cache inside; one folder per
@@ -131,15 +131,8 @@ enum ShaderCaches {
                 if (try? fm.removeItem(at: item)) != nil { freed += bytes }
             }
         }
-        forgetPreparedGames(defaults)
+        LaunchPhase.forgetStarts(defaults: defaults)  // the next start of each says again that it prepares shaders (1.1)
         return freed
-    }
-
-    /// The next start of each game says again that it prepares shaders (1.1).
-    private static func forgetPreparedGames(_ defaults: UserDefaults) {
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("shaders.") {
-            defaults.removeObject(forKey: key)
-        }
     }
 
     /// A plain file's size (folderSize counts what's inside folders).

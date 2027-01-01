@@ -297,7 +297,8 @@ enum GameTest {
         case picture
         /// It ran, and ended without a picture and without signs of a crash.
         case noWindow
-        /// It ended without a picture, with a crash in the log.
+        /// It ended without a picture, with a crash in the log – or it crashed within seconds of its first one, by Wine's word
+        /// (`Seen.crashedOnPicture`): `Entry.secondsToCrash` tells the two apart.
         case crash
         /// Still running without a picture after `pictureWait`: sampled, then ended.
         case hang
@@ -466,6 +467,8 @@ enum GameTest {
         var unknown = false
         /// Nightforge ended its last way for hanging without a picture (`hung`), and had no other left.
         var hung = false
+        /// Gone within seconds of its picture with an unhandled error in Wine's log (PictureCrash). SOMA, 30.12.2026, was "picture".
+        var crashedOnPicture = false
     }
 
     /// Looks in a row without a process list (one a second) before the run gives up on a start.
@@ -490,7 +493,7 @@ enum GameTest {
     }
 
     static func outcome(_ seen: Seen) -> Outcome {
-        if seen.picture { return .picture }
+        if seen.picture { return seen.crashedOnPicture ? .crash : .picture }
         if seen.needs != nil { return .needsPlayer }
         if seen.unknown { return .unknown }
         if seen.startWindow { return .startWindow }
@@ -506,7 +509,12 @@ enum GameTest {
     static func crashAfterPicture(reports: [Date], pictureAt: Date?) -> Double? {
         guard let pictureAt else { return nil }
         guard let first = reports.filter({ $0 >= pictureAt }).min() else { return nil }
-        return (first.timeIntervalSince(pictureAt) * 10).rounded() / 10
+        return tenths(from: pictureAt, to: first)
+    }
+
+    /// The same for a crash only Wine's log tells of, by the last look that still saw the game: 0 when none did.
+    static func tenths(from pictureAt: Date, to lastSeen: Date) -> Double {
+        (max(0, lastSeen.timeIntervalSince(pictureAt)) * 10).rounded() / 10
     }
 
     /// Below this a picture counts as a low frame rate (GameRating's lowFrameRate).

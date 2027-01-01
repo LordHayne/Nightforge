@@ -18,8 +18,8 @@ Windows- und Mac-Version (alle oder keiner), das Aufräumen unfertiger Kopien, C
 | Nr. | Priorität | Befund | Stand |
 |---|---|---|---|
 | 1 | hoch | Ein Spiel entfernen nimmt den ganzen Spielordner mit, auch Spielstände und Mods darin; die Frage nennt nur die Cloud | Die Frage nennt es jetzt (Richtungsfrage 1, Satz a); eine Sicherung gibt es nicht |
-| 2 | hoch | GOG: Nach einem Konflikt (hier und in der Cloud geändert) hieß es „Dein Spielstand ist bei GOG.“; der Abgleich nach der nächsten Runde schreibt dann die Stände dieses Macs über die der Cloud | Meldung behoben; Stände dieses Macs werden vor dem Holen gesichert (Nachtrag); das Überschreiben der Cloud offen, Richtungsfrage 2 |
-| 3 | mittel | Epic: Der Stand mit dem jüngeren Datum gewinnt, ohne Sicherung; legendary löscht die Stände auf dem Mac, bevor es die aus der Cloud holt | Sicherung vor dem Holen gebaut (Nachtrag); wer gewinnt, bleibt Richtungsfrage 2 |
+| 2 | hoch | GOG: Nach einem Konflikt (hier und in der Cloud geändert) hieß es „Dein Spielstand ist bei GOG.“; der Abgleich nach der nächsten Runde schreibt dann die Stände dieses Macs über die der Cloud | behoben in 0.4.1 (`CloudSaveSync.swift`): Ein Stand ersetzt nur den, aus dem er entstanden ist; sonst bleiben beide |
+| 3 | mittel | Epic: Der Stand mit dem jüngeren Datum gewinnt, ohne Sicherung; legendary löscht die Stände auf dem Mac, bevor es die aus der Cloud holt | behoben in 0.4.1 (`CloudSaveSync.swift`): Ein Stand ersetzt nur den, aus dem er entstanden ist; sonst bleiben beide |
 | 4 | mittel | Umzug: Brach das Löschen des Originals ab (Nightforge beendet, Strom weg), blieb ein halb gelöschter Spielordner unter dem Namen des Spiels, den nichts zeigt und nichts wegräumt | behoben |
 | 5 | mittel | Umzug: Verschwand die Quelle während der Prüfung (Laufwerk abgezogen), galt die Kopie als geprüft und wurde dem Store gemeldet; bei Steam blieb ein Ordner ohne Manifest | behoben |
 | 6 | mittel | Entfernen fragte bei der Bestätigung nicht noch einmal, ob inzwischen ein Spiel läuft oder ein Umzug begann | behoben |
@@ -104,11 +104,11 @@ Text, keine Frage, kein Schalter; Zeilen nur in `wine.log`.
   (`<Spiel>-saves-…`). Bei GOG alle Speicherorte des Spiels in einer Sicherung.
 - **Wann.** Nur, wenn Dateien da sind und sich seit der letzten solchen Sicherung dieses Spiels etwas geändert hat (Name, Größe,
   Änderungszeit). Im Alltag also eine Sicherung je gespielter Runde, beim nächsten Start.
-- **Wie viele.** Die letzten drei je Spiel und Store. Weggeräumt wird nur, was genau so heißt: Spielname, Store, `-cloud-saves-`
+- **Wie viele.** Die letzten drei je Spiel und Store (seit 30.12. mehr, siehe „Dritte Gegenprüfung“). Weggeräumt wird nur, was genau so heißt: Spielname, Store, `-cloud-saves-`
   und eine Zeit in genau dieser Form, und nur echte Ordner. Die Sicherungen des Wechsels, die anderer Spiele und eigene Ordner
   des Spielers bleiben. Ein Spielname enthält im Ordnernamen nie einen Bindestrich, deshalb kann kein anderes Spiel in dieses
   Muster fallen.
-- **Wann nicht.** Speicherordner über 1 GB oder über 10 000 Dateien, weniger als die Sicherung plus 1 GB frei, der Ordner ist
+- **Wann nicht.** Speicherordner über 1 GB oder über 10 000 Dateien, weniger als die Sicherung plus 100 MB frei (bis 31.12. 1 GB), der Ordner ist
   das Home-Verzeichnis oder liegt darüber, oder die Kopie schlägt fehl: keine Sicherung, eine Zeile in `wine.log`, der Abgleich
   läuft wie bisher. Eine halbe Sicherung bleibt nicht liegen (versteckter Name bis zum Schluss).
 - **Verweise.** Im Speicherordner werden sie weder verfolgt noch mitgenommen. Der Speicherordner selbst darf über einen Verweis
@@ -259,6 +259,105 @@ Zwischenstände betreffen, sind zu Gruppen gefasst.
 4. **Spielstände:** Befunde 2 und 3. Steam gleicht selbst ab und fragt bei einem Konflikt in seinem eigenen Fenster.
 5. **Einrichtung:** Die Einrichtung löscht nichts außer ihrem Installer und Steams Browser-Zwischenspeicher vor der ersten
    Anmeldung. Ein vorhandenes Prefix wird weiterverwendet. Der Umzug vom alten Namen verschiebt nur. Offen: Befund 13.
+
+## Nachtrag vom 30.12.: der Cloud-Abgleich, nachgestellt (`claude/spielstand-cloud-05`)
+
+gogdl 1.4.0 und legendary 0.21.1 liefen unverändert aus ihrem Quelltext, mit den Argumenten von 0.4.0, gegen einen eigenen Server auf 127.0.0.1, ohne Verbindung nach draußen. „Verlust“ heißt: Ein Stand ist in der Cloud nicht mehr da oder nicht mehr der,
+den der nächste Rechner bekommt.
+
+| Fall | GOG, wie 0.4.0 | Epic, wie 0.4.0 |
+|---|---|---|
+| Neu installiert, erster Start ohne Netz, dann gespielt | **Verlust** nach der zweiten Runde: gogdl löscht in der Cloud, was hier fehlt. Steht vom früheren Spielen noch eine Abgleichszeit da, schon nach der ersten | **Verlust**: Zehn Minuten gelten als neuer als vierzig Stunden |
+| Mac leer, Cloud voll, mit Netz | in Ordnung | in Ordnung; liegen die Stände im Spielordner, **Verlust** auch mit Netz, weil die frisch geladenen Spieldateien jünger sind |
+| Beide geändert | Erst ein Konflikt, nach der nächsten Runde **Verlust** des anderen Stands | **Verlust** einer Seite, das jüngere Datum gewinnt |
+| Cloud neuer | geholt, aber eine Datei, die es nur hier gibt, wird gelöscht | geholt |
+| Mac neuer | hochgeladen, aber eine Datei, die es nur dort gibt, wird gelöscht | hochgeladen, eine Runde unter einer Minute nicht |
+| Uhr des Macs geht vor oder nach | **Verlust**: Der Stand vom PC wird nicht gesehen und überschrieben, oder die eigene Runde geht nie hoch | **Verlust** der eigenen Runde |
+| Abbruch oder Fehler beim Übertragen | Gilt als erledigt; beim nächsten Mal wird gelöscht, was nicht ankam | halbe Stände auf dem Mac, die danach hochgehen; ein leerer Ordner |
+| Letzter Abgleich fehlt oder stammt von woanders | wie der erste Fall | kennt keinen |
+
+Bei Epic bleiben ältere Stände in der Cloud liegen, sie kommen nur nicht mehr von selbst. Bei GOG sind sie weg.
+
+Die Regel danach steht in `docs/TODO.md` und in `CloudSaveSync.swift`. Sie weicht vom ersten Vorschlag („nur hochladen, wenn vorher geholt“) in einem Punkt ab: Ob etwas geholt wurde, sagt nicht genug, denn der PC kann während der Runde
+hochladen, und nach einem Abbruch weiß niemand, was ankam. Verglichen wird deshalb vor jedem Hochladen der gemerkte Inhalt.
+
+### Gegenprüfung (30.12.): was die erste Fassung noch offen ließ
+
+Ein zweiter Prüfer suchte Abläufe bis zum Schaden. Die Fälle sind feste Prüfungen in `tests/CloudSyncTest/found.swift`, rot mit der ersten Fassung (`1dec2f7e`) und jetzt grün, mit den nachgebauten und mit den echten Programmen.
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| GOG: Windows-Version gespielt, dann die Mac-Version | Der Merker hing am Spiel: 41 Stunden in der Cloud ersetzt durch 10 Minuten, ohne Kopie | Ein Merker je Ordner, auch bei Epic und nach einem neuen Wine-Prefix |
+| GOG: einmal fälschlich „nichts da“ (404) | gogdl lud schon beim Nachsehen alles hoch | Nachsehen mit leerem Ordner; der Ordner zum Hochladen enthält die ganze Cloud |
+| Epic: ein Teil eines Stands kommt nicht an | „gesichert“, obwohl niemand ihn holen kann | gesichert erst, wenn er vollständig zurückkam |
+| Start abgebrochen und neu, das Holen dauert an | Der geholte Stand kam unter das laufende Spiel und wurde überschrieben | Nach dem Start kommt nichts mehr in den Ordner |
+| Umzug, Sommerzeit, Stände aus 0.4.0, Ende mitten im Holen, früher gesendeter Inhalt | Konflikt für immer, nichts ging mehr hoch | erkannt, der Abgleich geht weiter |
+| Spielordner von Hand gelöscht, neu geladen | ein mitgelieferter Stand ersetzte den der Cloud | der aus der Cloud kommt, solange niemand gespielt hat |
+| Nightforge beim Ende nicht da | ging nie hoch, Starts meldeten „gesichert“ | geht beim nächsten Öffnen oder Start hoch |
+| Ordner anders großgeschrieben, zu viele Dateien, zwei Speicherordner | dauernd „fehlgeschlagen“, Stille, ein halber Stand | geht hoch; eigener Satz; alle Ordner oder keiner |
+
+**0.4.0** verliert im ersten Fall den Stand der Cloud, wenn im Ordner der Mac-Version schon ein älterer liegt (ein Zeitpunkt je Spiel, nicht je Version); ist der Ordner leer, holt es richtig. Im dritten Fall meldet 0.4.0 den halben Stand als
+gesichert; auf einem anderen Rechner kommt er dann nicht oder nur zum Teil an. Beides mit den echten Programmen und den Argumenten von 0.4.0 nachgestellt.
+
+Gelaufen am 30.12.: `scripts/run-tests.sh` (207 Reihen grün), `tests/CloudSyncTest/probe.sh` mit gogdl 1.4.0 und legendary 0.21.1, dazu die Abläufe des Prüfers noch einmal ganz, an die neuen Aufrufe angepasst.
+
+### Zweite Gegenprüfung (30.12.): was `106f50cc` noch offen ließ
+
+Der Prüfer fuhr alle alten Fälle und 13.000 zufällige Abläufe ohne Verlust auf dem Mac. Diese Fälle blieben; jeder ist jetzt eine feste Prüfung, rot mit `106f50cc`.
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| GOG: die Mac-Fassung hat keine Cloud, dann die Windows-Fassung | „keine Cloud“ galt für das Spiel: Der erste Start fragte nicht nach dem Stand | gemerkt je Fassung |
+| Ein Update des Spiels ersetzt eine Datei im Speicherordner | Sie galt als gespielt und ging über den Stand der Cloud, ohne Kopie | Kopie vor dem Update; was beim Update geschrieben wurde, weicht dem Stand der Cloud |
+| 0.4.0 hatte eine Runde nicht hochgeladen | Konflikt ohne Ende, auch wenn niemand sonst spielte | geht hoch, wenn eine Kopie aus 0.4.0 den Stand der Cloud enthält; der liegt dann auch in `Backups/` |
+| Das Spiel legt seinen Speicherordner neu an, und Nightforge ist beim Ende nicht da | Konflikt ohne Ende | War die Runde offen, gilt es als Werk des Spiels; der Merker bleibt. Ersetzt der neue Stand bei GOG einen in der Cloud, liegt der vorher in `Backups/`: Es kann auch der Spieler gewesen sein, der von vorn beginnt |
+| GOG: Stände fehlen in der Cloud, andere liegen noch dort | „gesichert“, obwohl sie nur noch auf dem Mac lagen | gehen wieder hoch |
+| GOG: „nichts da“ an zwei Tagen, beide Male falsch | Der Stand vom PC wurde ersetzt | zweimal nachsehen, bevor es gilt |
+| GOG: eine Datei kommt an, eine andere lässt sich nicht bestätigen | Beide Vermerke gingen verloren, danach ein Konflikt | nur der bestätigte geht |
+| Epic: ein Stand, der nicht später ist als der letzte in der Cloud | Er bekam einen Namen bis zu einer Stunde in der Zukunft; eine Runde danach am PC mit legendary allein galt als älter | höchstens gut zwei Minuten über dem letzten |
+| Epic: ein Stand kommt zwischen Liste und Holen an | Konflikt mit dem Stand, der gerade geholt wurde | von vorn, mit neuer Liste |
+| Epic: eine leere Datei vom ersten Start ohne Netz | Konflikt, der Stand kam nicht | steht dem Holen nicht im Weg |
+
+### Dritte Gegenprüfung (30.12.): die Kopie vor einem Update
+
+Die Regel selbst hielt 10.000 zufälligen Abläufen stand. Offen war, was um ein Update des Spiels herum geschieht, wenn es eine Datei in den Speicherordner legt. Jeder Fall ist eine feste Prüfung, rot mit `d4898ef7`.
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| Update, bevor Nightforge den Speicherordner vermerkt hat (von 0.4.0 gekommen, bisher nur ohne Netz gespielt; Epic: legendary hat noch keinen `save_path`) | keine Kopie, die letzte Runde war weg | GOG wird vorher gefragt, wo die Stände liegen, bei Epic sagen es die Daten des Spiels. Ist das nicht zu erfahren, startet das Spiel ohne Update |
+| Mehrere Updates oder Runden ohne Netz nacheinander | Nach zwei bis drei Kopien war die einzige einer ersetzten Runde verdrängt | bis zu 20 Kopien je Spiel, zusammen höchstens 1 GB, die letzten drei immer. Was schon als Kopie da ist, wird nicht noch einmal kopiert, sondern gilt als die neueste |
+| Update, während die Runde davor hochgeht | Die mitgelieferte Datei ging über den Stand der Cloud, gemeldet als „gesichert“ | Update und Abgleich eines Spiels warten aufeinander; hochgeladen wird nur, wofür entschieden wurde. Begann das Update **vor** dem Abgleich der Runde, blieb der Fehler; behoben erst am 31.12. (nächste Tabelle) |
+| Zwei Kopien in derselben Sekunde; zwei Speicherordner mit demselben Namen im Spielordner | die zweite Kopie fehlte | nächste freie Sekunde; beide Ordner werden kopiert |
+| Weniger als 1 GB frei | Jedes „Aktualisieren & spielen“ brach ab, das Spiel startete nicht | Vor einem Update genügen die Kopie und 100 MB. Reicht auch das nicht, startet das Spiel ohne Update und sagt, warum. Das Holen danach verlangte weiter 1 GB; behoben am 31.12. |
+
+### Vierte Gegenprüfung (31.12.): Update und Runde zur selben Zeit
+
+Jeder Fall ist eine feste Prüfung in `tests/CloudSyncTest`, die meisten in `roundsBesideUpdates` (die für die andere Fassung im selben Ordner kam erst mit der fünften Gegenprüfung dazu). Rot mit `5912a2ad`; die Grenze für den freien Platz und der eigene Satz nach 30 s sind mit der alten Regel in den neuen Quellen gegengeprüft.
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| Das Update beginnt nach dem Spiel, aber vor dem Abgleich der Runde | Die mitgelieferte Datei ging als neuer Stand hoch, gemeldet als „gesichert“; die Runde lag nur in `Backups/` | Eine offene Runde geht zuerst hoch, das Update wartet darauf höchstens 30 s. Klappt es nicht: Kopie, dann Update. Eine mitgelieferte Datei gilt auch nach einer Runde nicht als gespielt. Ersetzt das Update einen Stand, der nie hochging, heißt es „verschiedene Spielstände“, nie „gesichert“ |
+| 100 MB bis 1 GB frei | Das Update lief, das Holen danach nicht: Das Spiel begann mit der mitgelieferten Datei | dieselbe Grenze für beide Kopien: sie selbst und 100 MB |
+| GOG nennt einen anderen Ordner als den vermerkten, oder die andere Fassung liegt im selben Ordner | nur der vermerkte wurde kopiert | GOG wird immer gefragt; vermerkte und genannte Ordner werden kopiert |
+| Der Speicherordner im Spielordner ist eine Verknüpfung nach außen | keine Kopie, und die mitgelieferte Datei ging hoch | Es zählt der Weg mit und ohne aufgelöste Verknüpfungen; kopiert wird der Inhalt am Ziel |
+| GOG antwortet auf die Frage nach dem Ordner mit 404 | Das Spiel bekam nie wieder ein Update | Bei 4xx gelten die Vermerke; ohne Vermerke läuft das Update mit einer Zeile im Protokoll. Keine Antwort, 408, 429 und 5xx: dieses Mal kein Update |
+| Der eigene Abgleich läuft nach 30 s noch | „Ein anderer Download läuft“ beim Start, „nicht erreichbar“ am Knopf | ein eigener Satz |
+| Das Spiel schreibt noch, während seine Runde hochgeht | „noch nicht gesichert“ bis zum nächsten Öffnen oder Start | nach 4 s genau ein zweiter Versuch |
+| Eine verpasste Runde kommt erst nach dem nächsten Start an die Reihe; ein „%“ im Installationspfad bei Epic | Die laufende Runde galt als erledigt; der Speicherordner war nicht zu erfahren | Sie tut dann nichts, und eine Runde, die inzwischen begann, bleibt offen; nur was Epic nennt, wird auf Variablen geprüft |
+
+### Fünfte Gegenprüfung (31.12.): seltene Reste
+
+Freigegeben ist die Behebung oben. Diese Fälle sind selten, die meisten waren älter. Jeder ist eine feste Prüfung, rot mit `9db35bca` (die letzte Zeile war dort behoben, aber ohne Prüfung).
+
+| Fall | Was geschah | Jetzt |
+|---|---|---|
+| Das Laufwerk läuft voll, während der Stand der Cloud eingesetzt wird, auch der alte lässt sich nicht zurücklegen, und es wird gespielt | Der nächste Start legte den alten Stand zurück, die gespielte Runde war weg | Erst kommt der Ordner nach `Backups/`, auch ohne Netz. Gelingt das nicht, bleibt er, wie er ist, und es wird nicht abgeglichen |
+| Zwei Updates, dazwischen an Nightforge vorbei gespielt; oder die Uhr wird zwischen zwei Updates zurückgestellt | Beide galten als eine Zeitspanne: Der gespielte Stand galt als mitgeliefert, der Stand der Cloud ersetzte ihn (Kopie in `Backups/`) | Jedes Update hat seine eigene Zeitspanne |
+| GOG: Der Speicherordner wird mitten in einer Runde neu angelegt, und erst Runden später ersetzt ein Stand einen in der Cloud | keine Kopie von dem in der Cloud | Der Vermerk geht erst, wenn der Stand der Cloud in `Backups/` liegt oder ohnehin ganz im Ordner ist |
+| Ein Update ersetzt eine nie hochgegangene Runde, und ein zweiter Abgleich folgt vor dem nächsten Start | „gesichert“, obwohl die Runde nur in `Backups/` liegt | „verschiedene Spielstände“, bis das Spiel startet |
+| Zwei Kopien zur selben Zeit (vor dem Update und für einen Abgleich, auf den es nicht mehr wartet) | Die eine räumte die halbe der anderen weg; jede zweite scheiterte | eine nach der anderen, nie auf dem Hauptfaden |
+| Das Laufwerk ist schon voll, während die Stände beiseitegelegt werden | Die halbe Kopie blieb liegen, bis zum nächsten Holen | sie geht sofort |
+| Die Mac-Fassung liegt im Ordner der Windows-Fassung und hat ihre Stände dort woanders | seit der vierten Prüfung behoben | jetzt mit Prüfung |
 
 ## Richtungsfragen
 

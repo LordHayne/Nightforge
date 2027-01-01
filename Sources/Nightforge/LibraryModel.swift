@@ -134,7 +134,7 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var launchPhase: LaunchPhase? {
         didSet {
             guard let launchPhase, launchPhase.kind != oldValue?.kind else { return }
-            GameLog.note("Start phase: \(launchPhase.kind) – \"\(launchPhase.title)\": \(launchPhase.hint)")
+            GameLog.note("Start phase: \(launchPhase.kind) – \"\(launchPhase.title)\": \(launchHint ?? launchPhase.hint)")
         }
     }
     /// The game whose start Steam sets up now: its install script, which runs the redistributables in the game's folder
@@ -149,6 +149,8 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var updateSpeed: String?
     /// The start in progress is the game's first with these graphics: its shaders get built.
     @Published private(set) var launchBuildsShaders = false
+    /// … again, because macOS was updated since they were built: said so instead of "first start".
+    private var launchFollowsMacOSUpdate = false
     /// The files say this start is a long first one (CurtainCount.longFirstStart): the curtain says so under its line.
     private var curtainLongStart = false
 
@@ -162,7 +164,8 @@ final class LibraryModel: ObservableObject {
         if launchPhase == .syncingSaves, provider == .gog { return LaunchPhase.gogSavesHint }
         if let launchPhase { return launchPhase.hint }
         if let launchRepair { return launchRepair.detail }
-        return launchBuildsShaders ? LaunchPhase.shaderHint : nil
+        guard launchBuildsShaders else { return nil }
+        return launchFollowsMacOSUpdate ? LaunchPhase.macOSUpdateHint : LaunchPhase.shaderHint
     }
 
     /// The line on the Play button and the curtain while a game starts: its phase, else what Nightforge
@@ -421,6 +424,8 @@ final class LibraryModel: ObservableObject {
     /// The updates the player asked for with "Update" on a game's button.
     let playerUpdates = PlayerUpdater()
     let battleNet = BattleNetStore()
+    /// Shader caches of games and D3DMetal versions that are gone (ShaderTidy).
+    let shaderTidy = ShaderTidyWatch()
     private let battleNetWatch = BattleNetWatch()
     var stores: [StoreProvider] { [steam, epic, gog, battleNet] }
 
@@ -495,8 +500,12 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// Nothing to show and Nightforge's own Steam isn't ready yet.
-    var needsSetup: Bool { allGames.isEmpty && !SetupModel.isComplete }
+    /// Nothing to show, or only Steam for Mac's games, and Nightforge's own Steam isn't ready yet (`SetupModel.isNeeded`).
+    var needsSetup: Bool {
+        SetupModel.isNeeded(gamesEmpty: allGames.isEmpty, onlyMacGames: allGames.allSatisfy { $0.platform == .mac },
+                            skipped: UserDefaults.standard.bool(forKey: SetupModel.skippedKey),
+                            steamInstalled: Engine.isSteamInstalled, complete: SetupModel.isComplete)
+    }
 
     // MARK: - Rosetta
 
@@ -817,8 +826,8 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// Epic's and GOG's cloud saves after a session: how the upload is going (Welcome back sheet).
-    @Published private(set) var storeSaves: [GameID: CloudSaves.State] = [:]
+    /// Epic's and GOG's cloud saves after a session: how the upload is going (`followSave`). Set from here only, and by tests.
+    @Published var storeSaves: [GameID: CloudSaves.State] = [:]
 
     /// After an Epic game: its save goes up to Epic, and its play time is kept.
     private func afterEpicSession(_ game: Game, minutes: Int) {
@@ -830,6 +839,24 @@ final class LibraryModel: ObservableObject {
             storeSaves[game.gameID] = await epic.syncSaves(game, upload: true)
         }
     }
+
+    /// Rounds whose end Nightforge didn't see: it quits when a game starts, the Mac went off, there was no network. nil until the
+    /// library is there. Their saves go up now, or once the game that still runs has ended.
+    private var missedRounds: Set<String>?
+
+    private func sendMissedSaves(running: [String: pid_t]) {
+        let missed = missedRounds ?? Set(allGames.filter { $0.provider == .gog && gog.missedRound($0) || $0.provider == .epic && epic.missedRound($0) }.map(\.id))
+        // One started from here is synced before and after it anyway.
+        missedRounds = missed.subtracting(playing).subtracting(startedHere).subtracting([launchingID].compactMap { $0 })
+        guard launchingID == nil, !sendingMissed, let game = allGames.first(where: { missedRounds?.contains($0.id) == true && running[$0.id] == nil }) else { return }
+        missedRounds?.remove(game.id)
+        sendingMissed = true  // one after the other
+        Task {
+            _ = game.provider == .gog ? await gog.syncSaves(game, .missed) : await epic.syncSaves(game, .missed)
+            sendingMissed = false
+        }
+    }
+    private var sendingMissed = false
 
     // MARK: - GOG
 
@@ -904,14 +931,18 @@ final class LibraryModel: ObservableObject {
                 noteDuringStart(L10n.t("%@ can't be reached – %@ starts without its update.", Provider.gog.label, game.name))
             case .skipped(.busy):
                 noteDuringStart(L10n.t("Another %@ download is running – %@ starts now and updates next time.", Provider.gog.label, game.name))
+            case .skipped(.saves):
+                noteDuringStart(L10n.t("Your save is still being backed up – %@ starts without its update.", game.name))
+            case .skipped(.noRoom):
+                noteDuringStart(L10n.t("There isn't enough space to back up your save first – %@ starts without its update.", game.name))
             case .failed(let reason):
                 errorMessage = L10n.t("The update of %@ stopped: %@. Start the game again to carry on where it stopped.", game.name, reason)
                 reload(quiet: true)
                 return false
             }
         }
-        if gog.isSignedIn, gog.hasCloudSaves(game) != false {
-            launchPhase = .syncingSaves
+        if gog.hasCloudSaves(game) != false {  // signed out, too: a fetch that was cut off is taken back
+            if gog.isSignedIn { launchPhase = .syncingSaves }
             notePhase(game, "GOG's saves: sync begins")
             _ = await gog.syncSaves(game, upload: false)
             notePhase(game, "GOG's saves synced")
@@ -1158,6 +1189,7 @@ final class LibraryModel: ObservableObject {
                 if loaded { runningScanned = true }  // only a look with the games known counts
                 await Task.detached(priority: .utility) { GameDisplay.observeWineSession() }.value
                 watchForGameEnd(found, settingUp: settingUp)
+                if loaded { sendMissedSaves(running: busy) }
                 // Behind the hidden test switch only: a line in wine.log when a game in front looks hung (HangWatch).
                 if GameTest.watchesHangs() { await hangWatch.look(hangWatchGames(found)) }
                 if found.isEmpty, launchingID == nil, playing.isEmpty, judging == nil { idleLooks += 1 } else { idleLooks = 0 }
@@ -1179,6 +1211,9 @@ final class LibraryModel: ObservableObject {
                 }
                 let reading = PowerSource.reading()
                 if reading.source != power {
+                    if reading.source.onBattery, !power.onBattery, allGames.contains(where: { $0.bottle.isBuiltIn && isRunning($0) }) {
+                        GameLog.note(SlowPlay.heldNote)
+                    }
                     power = reading.source
                     refreshDownloadStanding()
                 }
@@ -1194,6 +1229,7 @@ final class LibraryModel: ObservableObject {
                 await lookAtSteamOnDemand()
                 lookAtDrives()
                 lookAtWakeCatchUp()
+                lookAtShaderCaches(libraryKnown: loaded)
                 offerConsoleModeIfDue()
                 input.takeHomeButton()
                 DarkWatch.shared.look()
@@ -1263,8 +1299,9 @@ final class LibraryModel: ObservableObject {
     private var restartWait: Task<Void, Never>?
     /// "Restart Game" was pressed: the game to start again once its end is seen.
     private var restartAfterEnd: Game?
-    /// When each of them started running, and the play time Steam had for it then.
-    private var sessionStarts: [String: (date: Date, totalBefore: Int)] = [:]
+    /// When each of them started running – by the clock, and in the time the Mac was awake (PlayTime) – and the play time
+    /// Steam had for it then.
+    private var sessionStarts: [String: (date: Date, awake: TimeInterval, totalBefore: Int)] = [:]
     /// The way each Windows game's last start took (`LaunchAttempt.id`), for "How did it run?".
     private var waysUsed: [GameID: String] = [:]
     /// What each game's last start held it to, and whether nothing of Nightforge's was in it (NextStart.handsOff):
@@ -1272,8 +1309,12 @@ final class LibraryModel: ObservableObject {
     private var startLimits: [GameID: (limit: Int, handsOff: Bool)] = [:]
     /// What each Windows game in Nightforge's Wine had of the performance HUD at its last start (HUDSwitch.Start).
     private var hudStarts: [GameID: HUDSwitch.Start] = [:]
-    /// The "Welcome back" sheet after a real session (a minute or more).
+    /// The "Welcome back" sheet after a real session (a minute or more) that leaves something to ask (AfterPlay).
     @Published var sessionSummary: SessionSummary?
+    /// What the last session leaves to say: the look at how it went, then the line and its save.
+    var afterPlay: Task<Void, Never>?
+    /// "Rate …" in a game's menu: "How did it run?" on its own.
+    @Published var ratingGame: Game?
     private var goneFor = 0
     private var batteryLooked = Date.distantPast
     private var goneSince = Date.distantPast
@@ -1346,7 +1387,7 @@ final class LibraryModel: ObservableObject {
     /// says it's on its way (GameBackdrop).
     private func watchForGameEnd(_ found: [String: pid_t], settingUp: [String: pid_t] = [:]) {
         for id in startedHere.intersection(found.keys) where sessionStarts[id] == nil {
-            sessionStarts[id] = (Date(), allGames.first { $0.id == id }?.playtimeMinutes ?? 0)
+            sessionStarts[id] = (Date(), PlayTime.now, allGames.first { $0.id == id }?.playtimeMinutes ?? 0)
         }
         playing.formUnion(startedHere.intersection(found.keys))
         startedHere.subtract(playing)
@@ -1418,7 +1459,7 @@ final class LibraryModel: ObservableObject {
         }
         let sessions = ended.compactMap { id -> SessionSummary? in
             guard let start = sessionStarts.removeValue(forKey: id), let game = allGames.first(where: { $0.id == id }) else { return nil }
-            let minutes = Int(Date().timeIntervalSince(start.date) / 60)
+            let minutes = PlayTime.minutes(from: start.awake, to: PlayTime.now, pauses: GameOverlay.pauses)
             // Shorter is a start that didn't take (LaunchHealth deals with those).
             if game.provider == .epic { afterEpicSession(game, minutes: minutes) }
             if game.provider == .gog { afterGOGSession(game, minutes: minutes) }
@@ -1428,7 +1469,7 @@ final class LibraryModel: ObservableObject {
             }
             if GameTest.measuresPlay() { Task { await PlayMeasureNote.ended(game: game.name) } }  // the measuring run's line
             return minutes >= 1 ? SessionSummary(game: game, minutes: minutes, totalBefore: start.totalBefore,
-                                                 endedAt: endedAt, way: game.platform == .mac ? "mac" : waysUsed[game.gameID]) : nil
+                                                 startedAt: start.date, endedAt: endedAt, way: wayUsed(game)) : nil
         }
         // "Restart Game" (the overlay): its start follows here, under the same curtain. Coming back first
         // took that curtain away and laid "Welcome back" over the new start.
@@ -1440,16 +1481,24 @@ final class LibraryModel: ObservableObject {
         }
         if judged { return }
         // Nightforge came back already, the player is elsewhere in it by now.
-        if unseen { return reload(quiet: true) }
+        if unseen {
+            TVPicture.restEnded()
+            return reload(quiet: true)
+        }
         // An end like any other while the start still judges (the player quit, it showed a picture):
         // Nightforge comes back from here, the start's end adds nothing.
         if let id = judging?.id, ended.contains(id) { judging = nil }
         // Back on the game's page, as from a console's game.
         if let game = endedGames.first(where: { $0.inLibrary }), reveal(game), !route.isDetail { openDetail() }
-        // "Welcome back" once the curtain is gone, not under it while the Spaces change.
-        let summary = sessions.max { $0.minutes < $1.minutes }
-        comeBack(to: route) { [weak self] in self?.sessionSummary = summary }
+        // What it leaves to say once the curtain is gone, not under it while the Spaces change. The look for a crash
+        // report is done meanwhile.
+        guard let summary = sessions.max(by: { $0.minutes < $1.minutes }) else { return comeBack(to: route) }
+        let question = Task { await AfterPlay.question(after: summary) }
+        comeBack(to: route) { [weak self] in self?.sayAfterPlay(summary, question: question) }
     }
+
+    /// The way a game ran in when it was last started here (`GameRating.way`), nil when that was before Nightforge opened.
+    func wayUsed(_ game: Game) -> String? { game.platform == .mac ? "mac" : waysUsed[game.gameID] }
 
     /// The curtain came for a process that ended, before the look that finds out what that means.
     private var raisedForExit = false
@@ -1514,6 +1563,11 @@ final class LibraryModel: ObservableObject {
     /// Console mode: the page the game wanted to open (PageCatch), and whether the line about it waits for the curtain.
     private var keptPage: URL?
     private var keptPageUnsaid = false
+    /// The player asked for the page and it's on its way to the front. The stage still sees the game there meanwhile and takes the
+    /// player for back: a browser that came only then was sent away again, as one that pushes in.
+    private var showingPage = false
+    /// The browser the player looks at the page in, until the game is back.
+    private var shownPage: NSRunningApplication?
     private var pageFetch: Task<Void, Never>?
     private var pageFetchedAt = Date.distantPast
     /// The game is being brought back from a page of its own, or was a moment ago: the curtain stays down for it.
@@ -1522,12 +1576,17 @@ final class LibraryModel: ObservableObject {
     /// A browser came to the front. True when that's a page the running game opened, and the game is on its way back.
     @discardableResult
     private func browserCame(_ app: NSRunningApplication?) -> Bool {
+        if showingPage {
+            stage.playerLeft()
+            return false
+        }
         if fetchingFromPage { return true }
         guard let app, let game = allGames.first(where: { running[$0.id] != nil }) else { return false }
         let ending = GameBackdrop.isReturning || comingBackSince != nil || pictureWentAt != nil || onlyEndingUnseen
         let acted = Self.playerActed() || GameBackdrop.spaceJustChanged || (!InputRouter.padUsedLast && Self.keyPressed())
         switch gamePages.browserCame(.init(curtainUp: GameBackdrop.isRaised && !curtainGuards, ending: ending, sawPicture: stage.sawPicture,
-                                           left: stage.left, handsOff: GameOverlay.isOpen || overGame != nil, playerActed: acted)) {
+                                           left: stage.left, handsOff: GameOverlay.isOpen || overGame != nil, playerActed: acted,
+                                           page: PageCatch.page(windowsGame: game.platform == .windows, builtIn: game.bottle.isBuiltIn))) {
         case .leave:
             return false
         case .later:
@@ -1550,7 +1609,7 @@ final class LibraryModel: ObservableObject {
             let pids = await Task.detached(priority: .userInitiated) {
                 Set(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
             }.value
-            guard await handFocus(to: pids, again: true) else {
+            guard await backFromPage(to: pids, from: app) else {
                 GameLog.note("\(game.name) didn't come back from its page, the page stays in front")
                 return
             }
@@ -1558,8 +1617,55 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// GamePages.Return: the curtain covers the way of a game that had minimised itself behind the page.
+    private func backFromPage(to pids: Set<pid_t>, from page: NSRunningApplication?) async -> Bool {
+        let own = stageOwnScreen
+        func picture() async -> Bool {
+            await Task.detached(priority: .userInitiated) { GameProcesses.showsWindow(pids, ownScreen: own) }.value
+        }
+        shownPage = nil
+        defer { pageFetchedAt = Date() }
+        var stays = true
+        for _ in 0..<GamePages.Return.looksForMinimise {
+            stays = await picture()
+            guard stays else { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard !stays, pictureWentAt == nil, !GameBackdrop.isRaised else { return await handFocus(to: pids, again: true, from: page) }
+        pictureWentAt = Date()
+        GameLog.note("The game had put its window away behind the page: the curtain covers its way back, at \(GameLog.clock())")
+        GameBackdrop.returning()
+        var came = await handFocus(to: pids, again: true, from: page), way = GamePages.Return()
+        for _ in 0..<GamePages.Return.looks {
+            // The stage took the curtain away already, or the game has ended.
+            guard pictureWentAt != nil, GameBackdrop.isReturning else { break }
+            let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            switch way.look(gameFront: front.map(pids.contains) ?? false, picture: await picture()) {
+            case .wait: break
+            case .again: came = await handFocus(to: pids, again: true)
+            case .done:
+                pictureWentAt = nil
+                GameBackdrop.playing()
+                GameLog.note("The game stands in front again: the curtain goes behind it, at \(GameLog.clock())")
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return came
+    }
+
+    /// As the game gets the front from a page: GamePages.hidesBrowser. Only once the browser isn't in front any more: hidden there,
+    /// macOS gives the front to the next app, and that lands after the game's (Chrome behind Safari, 1.1.2027).
+    private func hideBrowser(_ app: NSRunningApplication?) {
+        guard let app, !app.isHidden, GamePages.hidesBrowser(consoleMode: consoleMode, browserInFront: PurchaseWatch.isBrowser(app)) else { return }
+        app.hide()
+        GameLog.note("\(app.localizedName ?? "The browser") is hidden while the game comes back (its page stays open)")
+    }
+
     private func sayPageOpened(by game: Game) {
-        GamePageNote.show(game: game.name, pad: controllerConnected && InputRouter.padUsedLast ? padSymbols : nil, on: GameDisplay.gameScreen)
+        let permission = keptPage.map { PageCatch.asksPermission($0, of: game.provider) } ?? false
+        GamePageNote.show(game: game.name, permission: permission, pad: controllerConnected && InputRouter.padUsedLast ? padSymbols : nil, on: GameDisplay.gameScreen)
+        GameLog.note("The line about \(game.name)'s page shows (\(permission ? "Epic's permission" : "a page")), at \(GameLog.clock())")
     }
 
     /// Console mode, from the game's first picture on: its pages wait in the in-game menu.
@@ -1571,7 +1677,7 @@ final class LibraryModel: ObservableObject {
             // The server's name alone: the rest can hold a sign-in's key.
             GameLog.note("\(game.name) wants to open a page on \(page.host ?? "?"): it waits in the in-game menu")
             self.keptPage = page
-            guard PageCatch.says(game.gameID.key) else { return }
+            guard PageCatch.says(game.gameID.key, needed: PageCatch.asksPermission(page, of: game.provider), test: GameTest.active) else { return }
             if GameBackdrop.isRaised { self.keptPageUnsaid = true } else { self.sayPageOpened(by: game) }
         }
     }
@@ -1579,15 +1685,20 @@ final class LibraryModel: ObservableObject {
     private func openKeptPage(_ page: URL) {
         curtainWatch?.cancel()
         stage.playerLeft()
+        showingPage = true
         Task {
+            defer { showingPage = false }
             // Only once a browser has it: a page that didn't open waits in the menu as before.
             guard let app = try? await NSWorkspace.shared.open(page, configuration: NSWorkspace.OpenConfiguration()) else {
                 GameLog.note("The page the game wanted to open found no browser: it waits on")
                 return
             }
             if keptPage == page { keptPage = nil }
-            GameLog.note("The page the game wanted to open is shown")
-            await giveFront(to: app)
+            shownPage = app
+            await giveFront(to: app, opened: true)
+            stage.playerLeft()
+            let front = NSWorkspace.shared.frontmostApplication
+            GameLog.note("The page the game wanted to open is shown, \(front?.localizedName ?? "nobody") in front")
         }
     }
 
@@ -1601,7 +1712,13 @@ final class LibraryModel: ObservableObject {
         curtainWatch?.cancel()
         stage.playerLeft()
         GameLog.note("The page the game opened comes to the front, in \(app.localizedName ?? "the browser")")
-        Task { await giveFront(to: app) }
+        showingPage = true
+        shownPage = app
+        Task {
+            await giveFront(to: app)
+            stage.playerLeft()
+            showingPage = false
+        }
     }
 
     /// `page`: the page the player comes back to, set already. `then`: once the curtain is gone.
@@ -2074,7 +2191,7 @@ final class LibraryModel: ObservableObject {
         var macOSGaveUp = false
         var macOSBeforeNoted = false
         // The start builds its shaders: known before it's handed over, true until the first picture.
-        var buildsShaders = false
+        var buildsShaders = false, afterMacOSUpdate = false
         // In wine.log: what each look sees when it changes, and why the watch ends (Black Myth:
         // Wukong's driver warning stayed hidden on 1.11. with not one line of the curtain's).
         var lastLook = ""
@@ -2093,6 +2210,7 @@ final class LibraryModel: ObservableObject {
         let watchBegan = Date()
         var starterWay: Int?
         var starterHanded: Int?
+        var hold = StarterHold(play: watchBegan, known: knownStarter)
         func end(_ why: String) { GameLog.note("Curtain watch for \(game.name) ends: \(why)") }
         /// The curtain over everything again – under macOS's questions on screen still, which have to show.
         func curtainUp() {
@@ -2197,11 +2315,11 @@ final class LibraryModel: ObservableObject {
                     return end("the start went wrong")
                 }
             }
-            buildsShaders = buildsShaders || launchBuildsShaders
+            if launchBuildsShaders { (buildsShaders, afterMacOSUpdate) = (true, launchFollowsMacOSUpdate) }
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
             // One list for all of it: the game's processes and macOS's askers come from the same look.
             let (listing, macOSQuestions) = await Task.detached(priority: .utility) {
-                let listing = GameProcesses.curtainLook(marker: marker, folder: folder, front: front)
+                let listing = GameProcesses.startLook(marker: marker, folder: folder, front: front)
                 return (listing, GameProcesses.macOSQuestions(askers: listing?.askers ?? []))
             }.value
             // No process list (ps doesn't answer): the game's absence is not known, so nothing is decided at
@@ -2279,6 +2397,21 @@ final class LibraryModel: ObservableObject {
             // Steam's setup in the game's folder (SteamSetup, or its install script by its log): not the game, and the wait is its
             // – B leads back from `openAfter`, as for an update, and nothing asks by itself (CurtainEscape.Reason.settingUp).
             let settingUp = pids.isEmpty && (!setup.isEmpty || steamSettingUp == game.id)
+            // A window of the launcher's beside the game – a sign-in, an update – is the player's to answer, and the game
+            // waits for it: only the game's own launcher's, or one started since this curtain came (StarterWait.relevant).
+            let starterSeen: [StarterWait.Seen] = starters.isEmpty ? [] : await Task.detached(priority: .utility) {
+                let shown = GameProcesses.starterWindows(Set(starters.keys))
+                return starters.keys.sorted().map { pid in
+                    StarterWait.Seen(pid: pid, family: starters[pid] ?? "", started: GameProcesses.started(pid),
+                                     window: shown.first { $0.owner == pid }?.number)
+                }
+            }.value
+            let starterAsking = StarterWait(play: watchBegan, known: knownStarter).relevant(starterSeen).first { $0.window != nil }
+            // Steam's part is done and no process of the game's own there: Rockstar's launcher or the EA app may have the start
+            // (StarterHold). Then the watch goes on, says so, and B leads back – until the start waits for it itself.
+            if starterWaits == game.id { return end("the start waits for its launcher itself") }
+            let starterHold = pids.isEmpty && loweredAt == nil && launchingID == nil && game.platform == .windows
+                && (!seenOnce || playing.contains(game.id)) ? hold.look(starterSeen, gameSeen: seenOnce, now: Date()) : .none
             // Nightforge's own work explains the wait (Steam signing in or restarting, setting up): "Stuck?" counts from its end.
             noProcessSince = pids.isEmpty && loweredAt == nil && (settingUp || !Self.phaseExplainsWait(launchPhase)) ? (noProcessSince ?? Date()) : nil
             if case .updating(let fraction)? = launchPhase {
@@ -2297,16 +2430,18 @@ final class LibraryModel: ObservableObject {
                                            updateStillFor: updateProgress.flatMap { $0.fraction == nil ? nil : Date().timeIntervalSince($0.movedAt) },
                                            askedAgo: stuckAskedAt.map { Date().timeIntervalSince($0) }, settingUp: settingUp,
                                            preparedAgo: preparedAt.map { Date().timeIntervalSince($0) })
-            let stuckReason = CurtainEscape.reason(stuck)
+            let stuckReason = CurtainEscape.reason(stuck) ?? (starterHold.holder == nil ? nil : .starterOpen)
             offerWayOut(game, reason: stuckReason, waited: stuck.waited)
             if stuckReason == nil, GameOverlay.asksWayOut { GameOverlay.close() }
             if CurtainEscape.asks(stuck), !GameOverlay.isOpen { askAboutStuckStart() }
-            if pids.isEmpty {
-                sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSAsks: macOSAsks, announces: announces)
+            if pids.isEmpty, starterHold.holder == nil || starterAsking == nil {
+                sayOnCurtain(gameRuns: false, shaders: buildsShaders, macOSUpdated: afterMacOSUpdate, macOSAsks: macOSAsks, announces: announces,
+                             starter: starterHold.holder)
             }
             // Started and gone again, nothing starting any more: the start flow says what happened. Not while Steam's setup
             // runs: the game waits for it.
-            if pids.isEmpty, setup.isEmpty, seenOnce || launchingID == nil, !playing.contains(game.id) {
+            if pids.isEmpty, setup.isEmpty,
+               starterHold == .over || starterHold == .none && (seenOnce || launchingID == nil) && !playing.contains(game.id) {
                 // The start judges its first seconds: it tells what's next, under this curtain.
                 // Closed at a question of its own – Unity's configuration window, Quit (The Forest, 3.11.): the
                 // player's choice, not a way that failed (LaunchHealth.endedAtOwnQuestion). Gone together with
@@ -2375,16 +2510,6 @@ final class LibraryModel: ObservableObject {
             // Its start window is no picture of the game's, and nothing hides a question that comes with it.
             let picture = here && !startWindow.waits
             if picture { keepPages(of: game) }
-            // A window of the launcher's beside the game – a sign-in, an update – is the player's to answer, and the game
-            // waits for it: only the game's own launcher's, or one started since this curtain came (StarterWait.relevant).
-            let starterSeen: [StarterWait.Seen] = starters.isEmpty ? [] : await Task.detached(priority: .utility) {
-                let shown = GameProcesses.starterWindows(Set(starters.keys))
-                return starters.keys.sorted().map { pid in
-                    StarterWait.Seen(pid: pid, family: starters[pid] ?? "", started: GameProcesses.started(pid),
-                                     window: shown.first { $0.owner == pid }?.number)
-                }
-            }.value
-            let starterAsking = StarterWait(play: watchBegan, known: knownStarter).relevant(starterSeen).first { $0.window != nil }
             if let asking, asking.number != questionSeen?.number { questionSeen = (asking.number, Date()) }
             if asking == nil { questionSeen = nil }
             // Its own full screen hiding its picture: one more read, only while only its shield shows.
@@ -2518,9 +2643,10 @@ final class LibraryModel: ObservableObject {
                 madeWay = false
                 curtainUp()
             }
-            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, asks: stands || crashWindow != nil, crashed: crashWindow != nil,
+            sayOnCurtain(gameRuns: !pids.isEmpty, shaders: buildsShaders, macOSUpdated: afterMacOSUpdate, asks: stands || crashWindow != nil, crashed: crashWindow != nil,
                          errorBox: reportsError, goesOn: goesOn, pressed: pressed,
-                         macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces)
+                         macOSAsks: macOSAsks, fullScreen: fullScreenHint.map { $0.setting ?? "" }, announces: announces,
+                         starter: starterHold.holder)
             pictureSince = picture ? (pictureSince ?? Date()) : nil
             let proof = curtainProof.flatMap { $0.game == game.gameID.key ? $0 : nil }
             let steadyNeeded = Self.pictureSteadyNeeded(game: game.gameID.key, proven: proof?.proven == true || launchOnD3DMetal4,
@@ -2624,6 +2750,7 @@ final class LibraryModel: ObservableObject {
             overGameFront = false
             overGameHanded = nil
             gamePage = nil
+            shownPage = nil
             keptPage = nil
             PageCatch.end()
             GamePageNote.hide()
@@ -2772,7 +2899,11 @@ final class LibraryModel: ObservableObject {
                 break
             case .bringBack:
                 GameLog.note("Stage: fetching \(game.name) back (\(stage.tries)), \(name) in front")
-                await handFocus(to: pids, again: true)
+                if let page = front.flatMap({ NSRunningApplication(processIdentifier: $0) }), PurchaseWatch.isBrowser(page) {
+                    _ = await backFromPage(to: pids, from: page)
+                } else {
+                    await handFocus(to: pids, again: true)
+                }
             case .gaveUp:
                 GameLog.note("Stage: \(game.name) didn't come back, the player has the Dock, Switch to Game and the overlay")
             }
@@ -2964,8 +3095,12 @@ final class LibraryModel: ObservableObject {
     nonisolated static func hidesBattleNetWindow(messageUp: Bool) -> Bool { !messageUp }
 
     /// The curtain's lines at a look (`curtainStatus`, `curtainDetail`); once it's down they wait for the next start.
-    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, asks: Bool = false, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pressed: Bool = false,
-                              macOSAsks: Bool = false, fullScreen: String? = nil, announces: Bool = false) {
+    private func sayOnCurtain(gameRuns: Bool, shaders: Bool, macOSUpdated: Bool = false, asks: Bool = false, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pressed: Bool = false,
+                              macOSAsks: Bool = false, fullScreen: String? = nil, announces: Bool = false, starter: String? = nil) {
+        // Another company's launcher has the start (StarterHold): the line the start itself says then.
+        if let starter, !gameRuns, !asks, !macOSAsks, let words = StarterWait.curtainWords(.opens(starter)) {
+            return GameBackdrop.setStatus(words.line, detail: words.detail)
+        }
         // The game's own full screen hides its picture: what the player can do, and the pad's Restart. A question of
         // its own or of macOS's comes first.
         if let fullScreen, !asks, !macOSAsks {
@@ -2984,9 +3119,12 @@ final class LibraryModel: ObservableObject {
                                detail: Self.curtainDetail(sentence: Self.curtainHint(progress: progress, speed: updateSpeed, launchHint: sentence),
                                                   asks: asks, crashed: crashed, errorBox: errorBox && !macOSAsks, goesOn: goesOn, pad: pad != nil, pressed: pressed,
                                                   macOSAsks: macOSAsks,
-                                                  firstTime: launchingID != nil && phase == nil
-                                                      && Self.longFirstTime(phase: launchPhase, repair: launchRepair, shaders: shaders && gameRuns,
-                                                                            waited: GameBackdrop.upFor),
+                                                  // The start is over as soon as the game's process runs, and only then are shaders built.
+                                                  firstTime: phase == nil
+                                                      && Self.longFirstTime(phase: launchingID == nil ? nil : launchPhase,
+                                                                            repair: launchingID == nil ? nil : launchRepair,
+                                                                            shaders: shaders && gameRuns, waited: GameBackdrop.upFor),
+                                                  macOSUpdated: macOSUpdated,
                                                   longStart: launchingID != nil && phase == nil && curtainLongStart,
                                                   announcement: announces ? MacOSQuestionHelp.announcement : nil),
                                progress: progress,
@@ -3072,9 +3210,9 @@ final class LibraryModel: ObservableObject {
     /// for (`asks`) – under its error box (`errorBox`) what to press, and that Nightforge goes on from there where a start
     /// follows by itself (`goesOn`, NextStart.goesOn), else that it says what helps once the start has ended; with the pad's button (`pad`) where one answers it, nothing to press once Nightforge pressed it itself (`pressed`) –; else
     /// the start's sentence (`curtainSentence`), else what macOS may ask at a first start (`announcement`), else that
-    /// shaders are built only once (`shaders`). A question of macOS's the start doesn't wait for is in the look's line only.
+    /// it takes longer only once (`firstTime`; `macOSUpdated`: once more, after a macOS update). A question of macOS's the start doesn't wait for is in the look's line only.
     nonisolated static func curtainDetail(sentence: String?, asks: Bool, crashed: Bool = false, errorBox: Bool = false, goesOn: Bool = false, pad: Bool = false, pressed: Bool = false,
-                                          macOSAsks: Bool = false, firstTime: Bool = false, longStart: Bool = false,
+                                          macOSAsks: Bool = false, firstTime: Bool = false, macOSUpdated: Bool = false, longStart: Bool = false,
                                           announcement: String? = nil) -> String? {
         if macOSAsks { return L10n.t("Answer with the mouse or trackpad.") }
         if crashed { return L10n.t("Close its window – after that you'll see what you can do.") }
@@ -3084,7 +3222,7 @@ final class LibraryModel: ObservableObject {
         if asks, errorBox { return pad || pressed ? L10n.t("Nightforge takes care of the rest.") : L10n.t("Press OK – Nightforge takes care of the rest.") }
         if asks { return pad ? nil : L10n.t("Answer with the mouse or trackpad.") }
         return sentence ?? announcement ?? (longStart ? CurtainCount.longStartSentence : nil)
-            ?? (firstTime ? LaunchPhase.firstTimeSentence : nil)
+            ?? (firstTime ? (macOSUpdated ? LaunchPhase.macOSUpdateSentence : LaunchPhase.firstTimeSentence) : nil)
     }
 
     /// The step the curtain names: a question on it – macOS's (`macOSAsks`) or the game's (`asks`) –
@@ -3289,13 +3427,14 @@ final class LibraryModel: ObservableObject {
     /// back when it becomes active, so a Windows game loses the front to Nightforge for a moment. Not
     /// Launch Services for that: Steam's Wine and the game's are the same app to it.
     @discardableResult
-    private func handFocus(to pids: Set<pid_t>, again: Bool = false) async -> Bool {
+    private func handFocus(to pids: Set<pid_t>, again: Bool = false, from page: NSRunningApplication? = nil) async -> Bool {
         guard let app = Self.gameApp(pids) else { return false }
         if app.isHidden { app.unhide() }  // Go to Nightforge hid it (leaveGame)
         if again, app.bundleIdentifier != Engine.gameBundleID, let url = app.bundleURL {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
             _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+            if app.isActive { hideBrowser(page) }
             return app.isActive
         }
         if app.isActive, !again { return true }
@@ -3325,6 +3464,7 @@ final class LibraryModel: ObservableObject {
                 }
             }
         }
+        hideBrowser(page)
         InputRouter.hidePointerForGame()
         NSApp.yieldActivation(to: app)
         // All its windows: with only the key one, Wine's full-screen window stayed under others.
@@ -3339,7 +3479,7 @@ final class LibraryModel: ObservableObject {
     /// while the game has it, the game keeps the mouse for itself. `touched`: a finger on the touchpad.
     func reachWindowOverGame(touched: Bool = true) {
         guard PadPointerRules.handsFront(over: overGame, gameFront: overGameFront, alreadyHanded: overGameHanded, touched: touched,
-                                         overlay: GameOverlay.isOpen),
+                                         overlay: GameOverlay.isOpen, comingBack: fetchingFromPage || pictureWentAt != nil),
               let over = overGame, let app = NSRunningApplication(processIdentifier: over.owner)
         else { return }
         overGameHanded = over.number
@@ -3348,7 +3488,17 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The front to another app than the game: Nightforge takes it first, only the app in front can pass it on.
-    private func giveFront(to app: NSRunningApplication) async {
+    /// `opened`: macOS has just opened the page there and brings the app forward itself. Nightforge stays out of it then: its
+    /// own window came along, over the game, and its activation through Launch Services landed after the handover – the page
+    /// showed for a moment and lay under Nightforge (Spirit of the North, 1.1.2027).
+    private func giveFront(to app: NSRunningApplication, opened: Bool = false) async {
+        func front() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        let wanted = app.processIdentifier
+        if app.isHidden { app.unhide() }  // a browser the game came back from (hideBrowser)
+        if opened {
+            for _ in 0..<20 where front() != wanted { try? await Task.sleep(for: .milliseconds(50)) }
+        }
+        guard front() != wanted else { return }
         GameBackdrop.handingOver = true  // the page stays while Nightforge has the front for this
         defer { GameBackdrop.handingOver = false }
         if !NSApp.isActive {
@@ -3358,11 +3508,26 @@ final class LibraryModel: ObservableObject {
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = true
                 _ = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+                for _ in 0..<30 where !NSApp.isActive { try? await Task.sleep(for: .milliseconds(50)) }
             }
         }
         NSApp.yieldActivation(to: app)
         app.activate(from: .current, options: [.activateAllWindows])
+        // Nightforge in front again a moment later, by nobody's wish: an activation of its own that landed late. Once more.
+        var arrived = false
+        for _ in 0..<30 {
+            try? await Task.sleep(for: .milliseconds(50))
+            let now = front()
+            arrived = arrived || now == wanted
+            guard arrived, Self.handsOnAgain(front: now, me: getpid(), playerActed: Self.playerActed() || GameOverlay.isOpen) else { continue }
+            GameLog.note("The front came back to Nightforge by itself: handed on to \(app.localizedName ?? "the app") again")
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current, options: [.activateAllWindows])
+            return
+        }
     }
+
+    nonisolated static func handsOnAgain(front: pid_t?, me: pid_t, playerActed: Bool) -> Bool { front == me && !playerActed }
 
     /// A game to be fetched back (`again`) needs a real change of the active app, and Nightforge's own
     /// `activate` didn't get it the front: it goes through Launch Services.
@@ -3438,13 +3603,8 @@ final class LibraryModel: ObservableObject {
         GamePageNote.hide()
         let marker = game.platform == .mac ? nil : game.windowsFolderMarker
         let folder = game.platform == .mac ? game.installDir.path : nil
-        let stillness = OverlayRules.stillness(platform: game.platform, onlineOnly: game.onlineOnly)
-        let pauses = stillness == .paused
         input.refreshBattery()  // otherwise read only while Nightforge is in front
-        let runsOn = OverlayRules.runsOnIfSilent(platform: game.platform, onlineOnly: game.onlineOnly)
-        // The one that runs on if our driver answers says what it does once that's known.
-        var context = OverlayContext(stillness: runsOn ? nil : stillness,
-                                     pads: controllerStatuses, silencesPad: game.platform == .windows, runsOnIfSilent: runsOn)
+        var context = OverlayContext(pads: controllerStatuses, silencesPad: game.platform == .windows)
         context.platform = game.platform
         // The layer the game runs with: what its start took (`LaunchAttempt.id`, the layer first).
         let graphics = waysUsed[game.gameID].flatMap { GraphicsLayer(rawValue: String($0.split(separator: " ").first ?? "")) }
@@ -3466,6 +3626,15 @@ final class LibraryModel: ObservableObject {
                 GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table())
             }.value
             var context = looked
+            // Known from its start. Not started from here, Nightforge opened anew since, or in another app's bottle (its
+            // start doesn't ask): looked up.
+            if game.platform == .windows, started == nil || !game.bottle.isBuiltIn {
+                context.handsOff = await self.waysLocked(game, profile: await ProfileStore.shared.profile(for: game.gameID))
+            }
+            let stillness = OverlayRules.stillness(platform: game.platform, onlineOnly: game.onlineOnly, handsOff: context.handsOff)
+            context.runsOnIfSilent = OverlayRules.runsOnIfSilent(platform: game.platform, onlineOnly: game.onlineOnly, handsOff: context.handsOff)
+            // The one that runs on if our driver answers says what it does once that's known.
+            context.stillness = context.runsOnIfSilent ? nil : stillness
             // Only looked at, never asked for: macOS's question can't be answered with a pad.
             context.screenRecording = pids.isEmpty ? nil : CGPreflightScreenCaptureAccess()
             let actions = GameOverlay.Actions(
@@ -3493,7 +3662,7 @@ final class LibraryModel: ObservableObject {
                 },
                 setHUD: { shown in HUDSwitch.keep(shown, for: game) },
                 showPage: { [weak self] in self?.showGamePage() })
-            GameOverlay.open(game.name, pids: pids, pause: pauses, on: GameDisplay.gameScreen,
+            GameOverlay.open(game.name, pids: pids, pause: stillness == .paused, on: GameDisplay.gameScreen,
                              soundStaysOn: game.platform == .windows ? GameAudio.gameStillOn : nil, context: context,
                              actions: actions)
         }
@@ -3606,7 +3775,11 @@ final class LibraryModel: ObservableObject {
                 Set(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
             }.value
             stage.again()
-            await handFocus(to: pids, again: true)
+            if let page = shownPage, !page.isTerminated {
+                _ = await backFromPage(to: pids, from: page)
+            } else {
+                await handFocus(to: pids, again: true)
+            }
         }
     }
 
@@ -4672,6 +4845,7 @@ final class LibraryModel: ObservableObject {
         rosettaQuestion = nil
         engineQuestion = nil
         sessionSummary = nil
+        ratingGame = nil
         failedLaunch = nil
         if saveChoice != nil { answerSaveChoice(takeNewer: false) }
         pendingDemoLicense = nil
@@ -4696,7 +4870,7 @@ final class LibraryModel: ObservableObject {
     var openSheets: [String] {
         let sheets: [(String, Bool)] = [("showingOptions", showingOptions), ("showingSettings", showingSettings), ("pendingSpace", pendingSpace != nil),
          ("pendingMove", pendingMove != nil), ("managedLauncher", managedLauncher != nil), ("showsBattleNetInstall", showsBattleNetInstall), ("macSetup", macSetup != nil),
-         ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("engineQuestion", engineQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
+         ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("engineQuestion", engineQuestion != nil), ("sessionSummary", sessionSummary != nil), ("ratingGame", ratingGame != nil), ("failedLaunch", failedLaunch != nil),
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
          ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("showsPowerMenu", showsPowerMenu),
@@ -5584,7 +5758,7 @@ final class LibraryModel: ObservableObject {
         case .launchers:
             goHome()
         case .home:
-            return showsFirstStart && (macSteamPrep.back() || setup.back())
+            return showsFirstStart && (macSteamPrep.back() || setup.back(hasGames: !allGames.isEmpty))
         }
         return true
     }
@@ -6049,10 +6223,12 @@ final class LibraryModel: ObservableObject {
     /// A start begins: its number, and nothing left of the one before.
     private func beginLaunch(_ game: Game) -> Int {
         launchNumber += 1
+        endAfterPlay()
         launchSkipsUpdate = playerUpdates.takeGaveUp(game.gameID) != nil
         launchingID = game.id
         lookNow()
         callOffWakeUpdate()
+        shaderTidy.stepAside()
         startsAgain = false
         GameDisplay.enterGame()
         launchNeedsConfirmation = false
@@ -6613,6 +6789,7 @@ final class LibraryModel: ObservableObject {
                     closeStart(.notStarted(calledOff: true, seconds: secondsSoFar()))
                     return
                 }
+                launchFollowsMacOSUpdate = cache == .otherMacOS
                 launchBuildsShaders = game.bottle.isBuiltIn && LaunchPhase.isFirstStart(game.gameID, signature: shaders, cache: cache)
                 GameLog.note(GameTest.startNote(game: game.name, way: way, engine: build?.engine))  // the ways a start took (GameTest)
                 // What this start is held to (GameTest.held reads it): the limit goes to DXMT, DXVK and D3DMetal,
@@ -6651,10 +6828,12 @@ final class LibraryModel: ObservableObject {
                 // The limit is said nowhere else, so every start writes the permit or takes it away.
                 if game.bottle.isBuiltIn {
                     let installDir = game.installDir, d3dMetal = layer == .d3dmetal
+                    let everyFrame = PlayPermit.wantsEveryFrame(limit: options.frameLimit, refreshRate: refreshRate)
                     await Engine.offMain {
                         D3DMetalPace.prepare(limit: frameLimit, installDir: installDir, handsOff: handsOff, d3dMetal: d3dMetal)
                         // … and for what the library does in the game's window, on every way (the display switched live).
-                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff)
+                        let retina = viaSteam ? Engine.retinaModeForStart : Engine.retinaModeApplied
+                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff, allows: PlayPermit.allows(retina: retina, everyFrame: everyFrame))
                     }
                 }
                 raiseCurtain(for: game)
@@ -6810,8 +6989,9 @@ final class LibraryModel: ObservableObject {
                 let installDir = game.installDir
                 // What the start left in the log, without another company's launcher's lines (package 7): Ubisoft Connect's
                 // Chromium window failing on Direct3D 9 sent Far Cry 3 to another way on 13.12.2026.
-                let (log, programs) = await Task.detached(priority: .utility) {
-                    (LogProcesses.withoutStarters(GameLog.text(since: logMark)), Set(Engine.executables(in: installDir)))
+                let (log, programs, wineTells) = await Task.detached(priority: .utility) {
+                    let said = GameLog.text(since: logMark), programs = Set(Engine.executables(in: installDir))
+                    return (LogProcesses.withoutStarters(said), programs, PictureCrash.isTold(in: said, programs: programs))
                 }.value
                 let graphicsFailed = GameLog.graphicsFailed(in: log, layer: layer, programs: programs)
                 let drew = LaunchHealth.showedPicture(game.gameID, since: startedAt) || LaunchHealth.drewFrames(in: log, programs: programs)
@@ -6849,11 +7029,16 @@ final class LibraryModel: ObservableObject {
                         return
                     }
                     let atIt = startHands[game.id]?.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)) ?? false
+                    // No crash report, but Wine's word of a crash (SOMA, 30.12.2026).
+                    let wineCrash = !crashReport && PictureCrash.counts(told: wineTells, pictureFor: pictureFor, quitThroughNightforge: false,
+                                                                        atOwnQuestion: false, atControls: atIt, calledOff: false,
+                                                                        throughStarter: throughStarter)
                     if recorded {
                         briefEnd(game, attempts: attempts, way: way, pictureFor: pictureFor, locked: wayLocked, crashReport: crashReport,
-                                 playerAtIt: atIt)
+                                 wineCrash: wineCrash, playerAtIt: atIt)
                     }
-                    noteEnded(crashReport ? "crash report after its first picture" : "ended shortly after its first picture", picture: true)
+                    noteEnded(crashReport ? StartEvidence.Reason.crashReport : wineCrash ? StartEvidence.Reason.crashedSoon
+                              : "ended shortly after its first picture", picture: true)
                     // Quit through Nightforge, closed at its own question and called off went back above.
                     if EndedAgain.says(crashReport ? .crashReport : .soonAfterPicture, quitThroughNightforge: false, atOwnQuestion: false,
                                        atControls: atIt, startsAgain: false, mayStillRun: false, calledOff: false, gameTest: GameTest.active) {
@@ -7187,6 +7372,9 @@ final class LibraryModel: ObservableObject {
     /// while it takes.
     private func installRuntimes(for game: Game, profile: GameProfile?, analysis: GameAnalysis?, learned: [String],
                                  wine: URL, showStatus: Bool) async {
+        // A bottle of the player's own (CrossOver) is never prepared: `wine` is CrossOver's there, and it would have worked on
+        // Nightforge's prefix, Steam's.
+        guard game.bottle.isBuiltIn else { return }
         // What the game is known to need from the start (PCGamingWiki, macSources) goes in before its first start.
         let known = macSources.runtimes(for: game)
         let missing = Engine.missingWinetricks((profile?.winetricks ?? []) + learned.filter { $0 != GameLog.wineMono } + known)
@@ -7199,7 +7387,7 @@ final class LibraryModel: ObservableObject {
             await Engine.installWinetricks(missing, wine: wine)
             if says { launchPhase = nil }
         }
-        if game.bottle.isBuiltIn, analysis?.usesDotNet == true || learned.contains(GameLog.wineMono),
+        if analysis?.usesDotNet == true || learned.contains(GameLog.wineMono),
            !Engine.wineMonoInstalled {
             if says { launchPhase = .settingUpDotNet }
             await Engine.installWineMono(wine)
@@ -7210,13 +7398,24 @@ final class LibraryModel: ObservableObject {
     /// Games being set up in the background right after their download; Play waits for them.
     private var preparations: [GameID: Task<Void, Never>] = [:]
 
+    /// A game starts or runs, or one moves to another drive, which stops its Steam and starts it again: no setup beside that.
+    private var setupWaits: Bool { launchingID != nil || !running.isEmpty || move != nil }
+
+    private(set) lazy var prepareLater = PrepareQueue(busy: { [weak self] in self?.setupWaits ?? false }, setUp: { [weak self] id in
+        // As the library has it now: it may be gone again, or on another drive.
+        guard let self, let game = allGames.first(where: { $0.gameID == id && $0.platform == .windows && $0.isInstalled }) else { return }
+        GameLog.note("\(game.name): its setup follows now, the Mac was busy when its download ended")
+        prepare(game)
+        await preparations[id]?.value
+    })
+
     /// A Windows game Steam has just finished downloading gets what it needs to start (runtimes,
     /// .NET) now, while nobody waits – so its first Play starts it at once. Not while a game runs
-    /// or starts: that one gets the Mac's full attention, and Play does the setup then.
+    /// or starts: that one gets the Mac's full attention, and the setup follows once the Mac is free
+    /// (PrepareQueue) – or with its Play, whichever comes first; what is in by then isn't installed again.
     private func prepare(_ game: Game) {
-        guard game.bottle.isBuiltIn, game.platform == .windows, preparations[game.gameID] == nil,
-              running.isEmpty, launchingID == nil
-        else { return }
+        guard game.bottle.isBuiltIn, game.platform == .windows, preparations[game.gameID] == nil else { return }
+        guard !setupWaits else { return prepareLater.add(game.gameID) }
         preparations[game.gameID] = Task {
             defer { preparations[game.gameID] = nil }
             guard let wine = await Engine.installedWine() else { return }
@@ -7531,6 +7730,10 @@ final class LibraryModel: ObservableObject {
             noteDuringStart(L10n.t("Epic Games can't be reached – %@ starts without its update.", game.name))
         case .skipped(.busy):
             noteDuringStart(L10n.t("Another Epic download is running – %@ starts now and updates next time.", game.name))
+        case .skipped(.saves):
+            noteDuringStart(L10n.t("Your save is still being backed up – %@ starts without its update.", game.name))
+        case .skipped(.noRoom):
+            noteDuringStart(L10n.t("There isn't enough space to back up your save first – %@ starts without its update.", game.name))
         case .failed(let reason):
             errorMessage = L10n.t("The update of %@ stopped: %@. Start the game again to carry on where it stopped.", game.name, reason)
             reload(quiet: true)
@@ -7699,7 +7902,7 @@ final class LibraryModel: ObservableObject {
                     // Without a process list – or with an old one that doesn't show the game – it counts as running:
                     // its absence would end the watch and mark the way as failed. One `ps` for this and the still picture's look.
                     let listing = GameProcesses.lookup(allowOld: true)
-                    return (GameLog.text(since: logMark), GameProcesses.presence(of: game.id, folders: folders, in: listing).mayBeRunning,
+                    return (GameLog.text(since: logMark), GameProcesses.startPresence(of: game.id, folders: folders, in: listing).mayBeRunning,
                             listing.freshValue)
                 }.value
                 // Gone for two looks (10 s) – or the player plays it again: what runs now is that start's.
@@ -7747,7 +7950,7 @@ final class LibraryModel: ObservableObject {
                                                                     counts: !attempts.isEmpty, dump: dump))
                         if !attempts.isEmpty { briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, crashReport: true) }
                         if let open {
-                            StartEvidence.close(open, .ended, reason: "crash report after its first picture", picture: true,
+                            StartEvidence.close(open, .ended, reason: StartEvidence.Reason.crashReport, picture: true,
                                                 seconds: Int(Date().timeIntervalSince(startedAt)))
                         }
                         // Only once it is gone: a crashed game's window may stand for minutes (Dead Island 2, 13.12.2026).
@@ -7778,6 +7981,7 @@ final class LibraryModel: ObservableObject {
                                                    byPlayer: LaunchHealth.quitByPlayer(game.gameID, since: startedAt), stood: stood,
                                                    ranFor: ranFor,
                                                    atOwnQuestion: LaunchHealth.endedAtOwnQuestion(game.gameID, since: startedAt))
+                var wineCrash = false
                 switch watched {
                 case .goOn:
                     try? await Task.sleep(for: .seconds(5))
@@ -7794,9 +7998,12 @@ final class LibraryModel: ObservableObject {
                     playerQuitEnds(game, attempts: attempts, build: build, way: way, recipe: recipe, startedAt: startedAt,
                                    locked: locked, standsStill: standsStill, idled: work.idles, throughStarter: throughStarter)
                 case .brief:
+                    let atIt = hands.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt))
+                    let told = await Task.detached(priority: .utility) { PictureCrash.isTold(in: text, programs: programs) }.value
+                    wineCrash = PictureCrash.counts(told: told, pictureFor: stood, quitThroughNightforge: false, atOwnQuestion: false,
+                                                    atControls: atIt, calledOff: nextPlay, throughStarter: throughStarter)
                     if !attempts.isEmpty {
-                        briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked,
-                                 playerAtIt: hands.atControls(since: LaunchHealth.pictureDate(game.gameID, since: startedAt)))
+                        briefEnd(game, attempts: attempts, way: way, pictureFor: stood, locked: locked, wineCrash: wineCrash, playerAtIt: atIt)
                     }
                 case .endedWithoutPicture where wasConfirmed && !attempts.isEmpty && !locked && !throughStarter:
                     endedWithoutPicture(game, attempts: attempts, way: way, locked: locked, "ended without a picture")
@@ -7818,7 +8025,7 @@ final class LibraryModel: ObservableObject {
                 }
                 // Its outcome for the record: ended before it counted as working, with or without a picture.
                 if let open {
-                    let reason = watched == .quit ? "quit by the player"
+                    let reason = watched == .quit ? "quit by the player" : wineCrash ? StartEvidence.Reason.crashedSoon
                         : watched == .brief ? "ended shortly after its first picture" : "ended before it counted as working"
                     StartEvidence.close(open, .ended, reason: reason, picture: LaunchHealth.showedPicture(game.gameID, since: startedAt),
                                         seconds: Int(Date().timeIntervalSince(startedAt)))
@@ -7944,13 +8151,15 @@ final class LibraryModel: ObservableObject {
 
     /// A start that ended soon after its picture, not through Nightforge (LaunchHealth.endedBriefly), said
     /// in the log.
+    /// `wineCrash`: it crashed right after its picture, by Wine's word in the log (PictureCrash): as with a crash report.
     /// `quit`: the player ended it through Nightforge, its picture standing still (LaunchHealth.quitEnd).
     /// `playerAtIt`: the player was at the controls while its picture stood (HandsWatch) – never with a crash report or a
     /// still picture, which are the way's own.
     private func briefEnd(_ game: Game, attempts: [LaunchAttempt], way: String, pictureFor: TimeInterval?, locked: Bool,
-                          crashReport: Bool = false, stillPicture: Bool = false, quit: Bool = false, playerAtIt: Bool = false) {
+                          crashReport: Bool = false, wineCrash: Bool = false, stillPicture: Bool = false, quit: Bool = false,
+                          playerAtIt: Bool = false) {
         let atIt = playerAtIt && !crashReport && !stillPicture && !quit
-        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked, crashReport: crashReport,
+        let did = LaunchHealth.endedBriefly(game.gameID, attempts, way: way, locked: locked, crashReport: crashReport || wineCrash,
                                             stillPicture: stillPicture, playerAtIt: atIt)
         let ran = crashReport ? "with a crash report after its picture" : stillPicture && !quit ? "its picture standing still"
             : pictureFor.map { "\(Int($0)) s after its picture" } ?? "right after its first frames"
@@ -7967,6 +8176,7 @@ final class LibraryModel: ObservableObject {
         GameLog.note(quit ? "\(game.name) was quit by the player \(ran), that picture standing still, not counted as working – \(next)"
                      : stillPicture ? "\(game.name) runs on with \(ran), not counted as working – \(next)"
                      : crashReport ? "\(game.name) ended \(ran), not counted as working – \(next)"
+                     : wineCrash ? "\(game.name) crashed \(ran) by Wine's word above, not counted as working – \(next)"
                      : "\(game.name) ended \(ran), not quit through Nightforge – \(next)")
     }
 
@@ -7979,6 +8189,8 @@ final class LibraryModel: ObservableObject {
     /// `ended` at once when a new start calls the watch off: nothing is known then.
     /// When the first seconds' watch last saw a game running (`ownQuestionEndStands`).
     private var firstSecondsRunning: [String: Date] = [:]
+    /// The same while the start hands the game the front, before those seconds (bringToFront).
+    private var ownProcessSeen: [String: Date] = [:]
 
     /// The player's hands during each game's last start, from its first seconds on (HandsWatch): whether an end soon after
     /// its picture may be theirs. The watch past the first seconds goes on with it (confirmOnceDrawing).
@@ -8003,7 +8215,7 @@ final class LibraryModel: ObservableObject {
         while watch.continues(after: Date().timeIntervalSince(started)) {
             try? await Task.sleep(for: .seconds(1))
             if Task.isCancelled { return .ended }
-            let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
+            let presence = await Task.detached(priority: .utility) { GameProcesses.startPresence(of: game.id, folders: folders) }.value
             if case .running = presence { firstSecondsRunning[game.id] = Date() }
             noteHands(game, presence)
             if let verdict = watch.look(presence) { return verdict }
@@ -8047,7 +8259,7 @@ final class LibraryModel: ObservableObject {
         while !Task.isCancelled, Date().timeIntervalSince(began) < StarterWait.followLimit {
             if LaunchHealth.showedPicture(game.gameID, since: startedAt) { return true }
             try? await Task.sleep(for: .seconds(1))
-            let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
+            let presence = await Task.detached(priority: .utility) { GameProcesses.startPresence(of: game.id, folders: folders) }.value
             if case .running = presence { firstSecondsRunning[game.id] = Date() }
             switch watch.look(presence) {
             case .ended?: return false
@@ -8057,6 +8269,9 @@ final class LibraryModel: ObservableObject {
         }
         return true
     }
+
+    /// The game whose start waits for Rockstar's launcher or the EA app (waitThroughStarter): its curtain watch leaves off.
+    private var starterWaits: String?
 
     /// The game's processes went without a picture: another company's launcher may have its start now (StarterWait, package 7).
     /// A look a second until the game runs again – judged from there, as at any start – or the launcher ends or takes too long.
@@ -8071,7 +8286,7 @@ final class LibraryModel: ObservableObject {
         let installDir = game.installDir
         func lookNow() async -> StarterWait.Look? {
             await Task.detached(priority: .utility) { () -> StarterWait.Look? in
-                guard let table = GameProcesses.lookup().freshValue else { return nil }
+                guard let table = GameProcesses.lookup().freshValue.map({ Starters.apart($0, folders: [marker]) }) else { return nil }
                 return StarterWait.Look(gameRuns: GameProcesses.running(folders, in: table)[game.id] != nil,
                                         starters: GameProcesses.starterLook(in: table, marker: marker))
             }.value
@@ -8089,7 +8304,8 @@ final class LibraryModel: ObservableObject {
                 || GameLog.graphicsFailed(in: LogProcesses.lines(of: programs, in: log), layer: layer)
                 || GameLog.direct3D9Failed(in: log, layer: layer, programs: programs)
         }.value
-        var wait = StarterWait(play: startedAt, known: known, gameFailed: failed)
+        var wait = StarterWait(play: startedAt, known: known, gameFailed: failed,
+                               gameSeen: [firstSecondsRunning[game.id], ownProcessSeen[game.id]].contains { $0.map { $0 >= startedAt } == true })
         let began = Date()
         var held = false
         var madeWay: Int?
@@ -8097,6 +8313,7 @@ final class LibraryModel: ObservableObject {
         var blind = 0
         defer {
             if held { offerWayOut(game, reason: nil) }
+            if starterWaits == game.id { starterWaits = nil }
             // The curtain over everything again: the game, should it come, starts under it.
             if madeWay != nil, GameBackdrop.isRaised {
                 GameBackdrop.raise(game.name, on: GameDisplay.gameScreen) { [weak self] in self?.gameOnStage == true }
@@ -8136,6 +8353,7 @@ final class LibraryModel: ObservableObject {
             case .opens, .asks:
                 if !held {
                     held = true
+                    if wait.holder.map(Starters.standsApart) == true { starterWaits = game.id }  // the curtain is this wait's now
                     // The launcher may start the game: followed then like any game, and Steam's log at the next Play says
                     // nothing of this start's way.
                     startedHere.insert(game.id)
@@ -8513,7 +8731,8 @@ final class LibraryModel: ObservableObject {
         let folders = Self.processFolders([game])
         var absent = 0
         for _ in 0..<60 {
-            let presence = await Task.detached(priority: .utility) { GameProcesses.presence(of: game.id, folders: folders) }.value
+            let presence = await Task.detached(priority: .utility) { GameProcesses.startPresence(of: game.id, folders: folders) }.value
+            if case .running = presence { ownProcessSeen[game.id] = Date() }
             // Only a list asked for just now says it is gone; a look without an answer counts for neither.
             switch presence {
             case .gone: absent += 1

@@ -117,29 +117,71 @@ struct D3DMetalPaceTest {
         let twice: [(fps: Double, seconds: Double)] = [(60, 200), (0, 5), (60, 60), (0, 5), (60, 90)]
         check(play(loading, .d3dmetal, lines(twice)) == 60, "two short pauses in five minutes at 60: still 60")
         check(play(.steam(999_999_926), .d3dmetal, lines(twice.map { ($0.fps * 5 / 6, $0.seconds) })) == 40, "with the same pauses at 50: 40")
+        // Palworld, 31.12.2026: held four times in a minute, which the line tells the longest of. 60 between them, and it came out at 40.
+        func minute(_ fps: Double, slowest: Int, pauses: Int, of program: String = "Game.exe") -> String {
+            String(repeating: "info:  [nightforge] Runs on after a pause: 60 of 131 threads woken (\(program))\n", count: pauses)
+                + "info:  [nightforge-d3dmetal] Game: \(fps) FPS over 60 s, frames 20 ms on average, slowest \(slowest) ms\n"
+        }
+        let often = minute(40.2, slowest: 5027, pauses: 4), steadily = String(repeating: minute(60, slowest: 20, pauses: 0), count: 3)
+        check(play(.steam(999_999_927), .d3dmetal, often + often + steadily) == 60, "several pauses in one minute: it says nothing, still 60")
+        check(play(.steam(999_999_928), .d3dmetal, often + often + steadily.replacingOccurrences(of: "60.0 FPS", with: "50.0 FPS")) == 40, "at 50 beside them: 40")
+        check(FramePacing.logged(in: minute(55, slowest: 5000, pauses: 3, of: "?") + minute(55, slowest: 5000, pauses: 1), programs: ["Game.exe"]).map(\.pauses) == [0, 1],
+              "another program's pauses aren't the game's, and a line's don't count for the next")
+        check(SlowPlay.crawled(in: minute(14, slowest: 9000, pauses: 5), programs: ["Game.exe"]) == nil && SlowPlay.crawled(in: minute(14, slowest: 200, pauses: 0), programs: ["Game.exe"]) != nil,
+              "nor is a game held most of a minute one that crawls")
+        // On battery or in Low Power Mode from the middle on: the minutes before count, those after are the Mac's (SlowPlay.heldNote).
+        let held = "info:  [nightforge] " + SlowPlay.heldNote + "\n"
+        check(play(.steam(999_999_929), .d3dmetal, lines([(60, 300)]) + held + lines([(30, 1200)])) == 60, "60 at the socket, 30 after the plug was pulled: still 60")
+        check(play(.steam(999_999_930), .d3dmetal, lines([(50, 300)]) + held + lines([(60, 1200)])) == 40, "what was slow before it still counts: 40")
+        check(play(.steam(999_999_931), .d3dmetal, lines([(60, 120)]) + held + lines([(30, 1200)])) == 60, "two minutes before it say nothing")
+        let watching = (try? String(contentsOfFile: "Sources/Nightforge/LibraryModel.swift", encoding: .utf8)) ?? ""
+        check(watching.firstRange(of: "if reading.source.onBattery, !power.onBattery").map { watching[$0.upperBound...].prefix(200).contains("GameLog.note(SlowPlay.heldNote)") } == true,
+              "the plug pulled while a game runs is noted")
+        check(play(.steam(999_999_932), .d3dmetal, lines([(60, 300)]) + "The Mac holds back from here on (hot, or Low Power Mode): slow play isn't counted any more\n" + lines([(30, 1200)])) == 60,
+              "0.4.0's own words for it, in the session read after the update")
+        check(FramePacing.logged(in: minute(55, slowest: 5000, pauses: 2, of: "Game (x64).exe").replacingOccurrences(of: "] Game:", with: "] Game (x64):"), programs: ["Game (x64).exe"]).map(\.pauses) == [2],
+              "a program with brackets in its name")
         // A short look, and a game without lines: with an anti-cheat the library isn't in (D3DMetalPace), so nothing is ever learned.
         check(play(loading, .d3dmetal, lines([(30, 170)])) == 60, "under three full minutes: nothing learned")
         let handsOff = GameID.steam(999_999_924)
         check(D3DMetalPace.permit(limit: 60, gameFolder: #"C:\Games\Test"#, handsOff: true, d3dMetal: true) == nil
               && Engine.directLaunchEnvironment(avx: true, d3dMetal: true, upscaling: false, antiCheat: true)[D3DMetalPace.marker] == nil,
               "a game with a cheat protection: neither permit nor marker, so no hook and no line")
+        // A folder with an umlaut, as a URL's path has it: in the permit as Wine has it. Bytes, since Swift calls both the same.
+        let umlaut = D3DMetalPace.permit(limit: 60, gameFolder: "Z:\\Volumes\\Spiele fu\u{308}r uns\\Test", handsOff: false, d3dMetal: true)
+        check(umlaut.map { Array($0.utf8) } == Array("60\nZ:\\Volumes\\Spiele f\u{FC}r uns\\Test\n".utf8), "an umlaut in the game's folder is one character, as in Windows")
         // What the library may do in the game's window: a 10-bit picture as macOS shows it Direct for every game, unless the
         // hidden switch says no; never anything with an anti-cheat.
         let own = TestDefaults.suite("play-permit")
-        check(PlayPermit.allows(defaults: own) == [.display, .direct, .memory], "without a word of the player's: the display, Direct and the memory put right, no measuring")
+        check(PlayPermit.allows(retina: false, defaults: own) == [.display, .direct, .memory, .resume, .sharp],
+              "without a word of the player's: the display, Direct, the memory put right and the waits woken after a pause, no measuring")
+        check(PlayPermit.allows(retina: false, everyFrame: true, defaults: own) == [.display, .direct, .memory, .resume, .sharp, .rate],
+              "a player who wants every frame: a faster picture goes before a sharp one")
+        check(!PlayPermit.wantsEveryFrame(limit: nil, refreshRate: 60) && !PlayPermit.wantsEveryFrame(limit: 60, refreshRate: 60)
+              && PlayPermit.wantsEveryFrame(limit: 0, refreshRate: 60) && PlayPermit.wantsEveryFrame(limit: 120, refreshRate: 60),
+              "every frame: no limit or one past the screen's rate, and only by the player's own choice")
         own.set(false, forKey: PlayPermit.blueFirstKey)
-        check(PlayPermit.allows(defaults: own) == [.display, .memory], "the way out takes Direct away and nothing else")
+        check(PlayPermit.allows(retina: false, defaults: own) == [.display, .memory, .resume, .sharp], "the way out takes Direct away and nothing else")
         own.set(false, forKey: PlayPermit.memoryKey)
-        check(PlayPermit.allows(defaults: own) == .display, "the memory's way out as well")
+        check(PlayPermit.allows(retina: false, defaults: own) == [.display, .resume, .sharp], "the memory's way out as well")
+        own.set(false, forKey: PlayPermit.resumeKey)
+        check(PlayPermit.allows(retina: false, defaults: own) == [.display, .sharp], "and the one of the waits after a pause")
+        check(PlayPermit.allows(retina: true, defaults: own) == .display, "in Wine's Retina mode a game's full screen is as Wine makes it")
+        own.set(false, forKey: PlayPermit.sharpKey)
+        check(PlayPermit.allows(retina: false, defaults: own) == .display, "and the sharp picture's way out")
+        own.removeObject(forKey: PlayPermit.sharpKey)
+        own.removeObject(forKey: PlayPermit.resumeKey)
         own.removeObject(forKey: PlayPermit.memoryKey)
         own.removeObject(forKey: PlayPermit.blueFirstKey)
         let permits = FileManager.default.temporaryDirectory.appendingPathComponent("play-permit-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: permits, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: permits) }
         let window = permits.appendingPathComponent(PlayPermit.name)
-        PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(defaults: own), file: window)
-        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("49\n") == true, "all three reach the library as its numbers say")
-        PlayPermit.prepare(installDir: permits, handsOff: true, allows: PlayPermit.allows(defaults: own), file: window)
+        PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(retina: false, defaults: own), file: window)
+        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("433\n") == true, "all five reach the library as its numbers say")
+        PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(retina: false, everyFrame: true, defaults: own), file: window)
+        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("945\n") == true, "… and the sixth, past a thousand's room")
+        PlayPermit.prepare(installDir: permits, handsOff: true, allows: PlayPermit.allows(retina: false, defaults: own), file: window)
         check(!FileManager.default.fileExists(atPath: window.path), "an anti-cheat: no permit, so nothing in its process")
         // The permit doesn't outlast the play: `clear` takes this file away and nothing else beside it.
         let permitDir = FileManager.default.temporaryDirectory.appendingPathComponent("pace-clear-\(UUID().uuidString)")

@@ -52,7 +52,7 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
 
 @MainActor func ends() {
     typealias Rules = PlayerUpdateRules
-    let failures: [PlayerUpdateEnd] = [.offline, .stopped("x"), .steam(.noRoom), .steam(.signIn), .steam(.notBegun), .steam(.stalled)]
+    let failures: [PlayerUpdateEnd] = [.offline, .noRoomForSaves, .savesBusy, .stopped("x"), .steam(.noRoom), .steam(.signIn), .steam(.notBegun), .steam(.stalled)]
     for end in failures { check(!Rules.startsNow(end, startsAfter: true, gameUnderWay: false), "\(end): no start, though it was wanted") }
     for end in [PlayerUpdateEnd.updated, .addOnFailed("a", "b")] {
         check(Rules.startsNow(end, startsAfter: true, gameUnderWay: false), "\(end): it starts")
@@ -60,8 +60,8 @@ func after(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) 
         check(!Rules.startsNow(end, startsAfter: true, gameUnderWay: true), "\(end): not into another game")
         check(!end.leavesItToTheStart, "\(end): nothing left for the start")
     }
-    check(PlayerUpdateEnd(.skipped(.busy)) == .offline && PlayerUpdateEnd(.failed("no")) == .stopped("no"), "a store's words")
-    check(failures.filter(\.leavesItToTheStart) == [.offline, .steam(.signIn), .steam(.notBegun), .steam(.stalled)],
+    check(PlayerUpdateEnd(.skipped(.busy)) == .offline && PlayerUpdateEnd(.skipped(.noRoom)) == .noRoomForSaves && PlayerUpdateEnd(.skipped(.saves)) == .savesBusy && PlayerUpdateEnd(.failed("no")) == .stopped("no"), "a store's words")
+    check(failures.filter(\.leavesItToTheStart) == [.offline, .noRoomForSaves, .savesBusy, .steam(.signIn), .steam(.notBegun), .steam(.stalled)],
           "no room and a stop halfway keep \"Update\", the rest leave it to the start")
     check(Rules.shortfall(pending: 5, free: 4) == 1 && Rules.shortfall(pending: 5, free: 5) == nil && Rules.shortfall(pending: 0, free: 0) == nil, "room")
     var staged = UpdateState(flags: 6, toDownload: 1_000, downloaded: 400)
@@ -544,6 +544,10 @@ func manifest(_ appID: Int, _ name: String, flags: Int = 6, behavior: String = "
             }
         }
         check(PlayerUpdateText.gaveUp(.offline, provider: .epic)?.contains("Epic") == true && PlayerUpdateText.gaveUp(.stopped("x"), provider: .epic) == nil, "\(language): why")
+        let noCopy = PlayerUpdateText.gaveUp(.noRoomForSaves, provider: .gog) ?? ""
+        check(noCopy.contains(language == .german ? "Spielstand" : "back up your save") && !noCopy.contains("GOG"), "\(language): no room for the copy of the saves, and nothing about the store: \(noCopy)")
+        let saves = PlayerUpdateText.gaveUp(.savesBusy, provider: .gog) ?? ""
+        check(saves.contains(language == .german ? "Spielstand" : "Your save") && !saves.contains("GOG") && saves != noCopy, "\(language): the save is still on its way, not “GOG can't be reached”: \(saves)")
         let known = PlayerUpdateText.noRoom("A", needs: 9_000_000_000, free: 2_000_000_000), unknown = PlayerUpdateText.noRoom("A", needs: 1_000_000_000, free: 2_000_000_000)
         check(known.contains(Format.bytes(9_000_000_000)) && known.contains(Format.bytes(2_000_000_000)), "\(language): both figures: \(known)")
         check(!unknown.contains(Format.bytes(1_000_000_000)) && unknown.contains(Format.bytes(2_000_000_000)), "\(language): never less than is free: \(unknown)")

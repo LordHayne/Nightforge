@@ -23,6 +23,10 @@ struct GameResolutionTest {
         screens()
         registry()
         unity()
+        unityUmlaut()
+        unityFirstStart()
+        unityWindow()
+        unityCourses()
         unreal()
         screenKeys()
         screenCourses()
@@ -270,7 +274,157 @@ struct GameResolutionTest {
         check(GameResolution.unityKey(appInfo: "Microsoft\nGame") == nil, "Microsoft's part of the registry stays closed")
         check(GameResolution.unityKey(appInfo: "Wine\nMac Driver") == nil, "Wine's settings stay closed")
         check(GameResolution.unityKey(appInfo: "Studio]\nGame") == nil, "a bracket would break the .reg file")
-        check(GameResolution.unityKey(appInfo: "Caf\u{e9}\nGame") == nil, "regedit reads REGEDIT4 as ANSI: ASCII only")
+        check(GameResolution.unityKey(appInfo: "Studio\nGa\u{1}me") == nil && GameResolution.unityKey(appInfo: "Studio\nGame\\Run") == nil,
+              "nor a control character or a backslash")
+    }
+
+    /// Röki: a letter beyond ASCII in the name. Found in Wine's registry as Wine writes it, and set there again as itself.
+    static func unityUmlaut() {
+        let key = GameResolution.unityKey(appInfo: "Polygon Treehouse\nR\u{f6}ki")
+        check(key == "Software\\Polygon Treehouse\\R\u{f6}ki", "an umlaut in the title: \(key ?? "no key")")
+        let reg = """
+        [Software\\\\Polygon Treehouse\\\\R\\xf6ki] 1794249171
+        "Screenmanager Fullscreen mode_h3630240806"=dword:00000001
+        "Screenmanager Resolution Height_h2627697771"=dword:000003b1
+        "Screenmanager Resolution Width_h182942802"=dword:000005e8
+
+        """
+        let changes = GameResolution.unityChanges(GameResolution.dwordValues(inRegistry: reg, key: key ?? "-"), size: tv)
+        check(changes == ["Screenmanager Resolution Width_h182942802": 1920, "Screenmanager Resolution Height_h2627697771": 1080],
+              "its remembered 1512 × 945 becomes the TV's size (\(changes))")
+        let file = Engine.registryFile(GameResolution.registryImport(key: key ?? "-", values: changes))
+        check(String(data: file, encoding: .utf16)?.contains("[HKEY_CURRENT_USER\\Software\\Polygon Treehouse\\R\u{f6}ki]\n") == true,
+              "regedit gets the name in UTF-16")
+    }
+
+    static let oldMode = "Screenmanager Is Fullscreen mode_h3981298716", newMode = "Screenmanager Fullscreen mode_h3630240806"
+    static let newDefault = "Screenmanager Fullscreen mode Default_h401710285", native = "Screenmanager Resolution Use Native_h1405027254"
+    static let width = "Screenmanager Resolution Width_h182942802", height = "Screenmanager Resolution Height_h2627697771"
+    /// The MacBook with a TV beside it, in points and pixels, as `screenSizes` gives them.
+    static let displays = [macBook, Size(width: 3024, height: 1964), tv, Size(width: 3840, height: 2160)]
+
+    static func plan(_ values: [String: UInt32], _ version: Int? = 5, _ known: GameResolution.ScreenKnown? = nil, size: Size = macBook,
+                     modeStays: Bool = false) -> (changes: [String: UInt32], next: GameResolution.ScreenKnown?, was: String?) {
+        GameResolution.unityPlan(values, version: version, size: size, screens: displays, known: known, modeStays: modeStays)
+    }
+
+    /// EARTHLOCK (Unity 5.6.6, 31.12.2026): the first start opened a window as large as the screen, title bar and all.
+    static func unityFirstStart() {
+        for name in [oldMode, newMode, newDefault, native, width, height] {
+            check(GameResolution.unityName(GameResolution.unityBase(name)) == name, "Unity's own number behind \(name)")
+        }
+        let old = plan([:], 5)
+        check(old.changes == [oldMode: 1, width: 1512, height: 982] && old.was == "first start", "Unity 5, nothing stored: full screen (\(old))")
+        check(plan([:], 2017).changes == old.changes, "Unity 2017 has the old name still")
+        let new = plan([:], 2018)
+        check(new.changes == [newMode: 1, newDefault: 3, native: 1, width: 1512, height: 982], "Unity 2018: the full-screen window (\(new))")
+        check(plan([:], 6000).changes == new.changes, "and Unity 6")
+        check(old.next == nil && new.next == nil, "the first start's picture says nothing about a choice")
+        check(plan(["unity.player_session_count_h922449978": 1], 5).changes == old.changes, "a key without a screen in it: a first start still")
+        check(plan([width: 1024, height: 768], 5).changes == old.changes, "nor does a size alone tell the mode")
+        check(plan([:], nil).changes.isEmpty, "a Unity that can't be told: nothing, the name could be the wrong one")
+        check(plan([:], 5, modeStays: true).changes.isEmpty, "the player's own arguments set the screen, or it's a VR game: nothing")
+        check(plan([:], 5, size: Size(width: 0, height: 0)).changes.isEmpty, "no screen size: nothing")
+
+        for own in [["-screen-fullscreen", "0"], ["-novid", "-Screen-Width", "1280"], ["-popupwindow"], ["-window-mode", "exclusive"]] {
+            check(MacUnityScreen.setsScreen(own), "\(own) sets the screen")
+        }
+        check(!MacUnityScreen.setsScreen(["-force-d3d11", "-screen-quality", "Fantastic"]) && !MacUnityScreen.setsScreen([]), "other arguments don't")
+        let launcher = (try? String(contentsOfFile: "Sources/Nightforge/Launcher.swift", encoding: .utf8)) ?? ""
+        check(launcher.components(separatedBy: "GameResolution.fit(game, profile: profile, arguments: recipe.arguments + splitArguments(options.extraArgs),").count == 3,
+              "both starts, through Steam and direct, say which arguments the game gets")
+    }
+
+    /// The window EARTHLOCK kept from that start, and windows that are the player's.
+    static func unityWindow() {
+        let own = [oldMode: 0, width: 1512, height: 982] as [String: UInt32]
+        let healed = plan(own)
+        check(healed.changes == [oldMode: 1] && healed.next == .waiting && healed.was == "window", "a window as large as the screen: full screen (\(healed))")
+        check(plan(own, size: tv).changes == [oldMode: 1, width: 1920, height: 1080], "on the TV at the TV's size")
+        check(plan(own, nil).changes == [oldMode: 1], "whatever its Unity is: the name is there")
+        check(plan([newMode: 3, native: 0, width: 3024, height: 1964], 2021).changes == [newMode: 1, native: 1, width: 1512, height: 982],
+              "Unity 2021, kept in Retina mode's pixels: the full-screen window, 1 and not 0")
+        check(plan(own, 5, .seen).changes.isEmpty && plan(own, 5, .seen).next == .seen, "after a picture in full screen the window is the player's")
+        check(plan(own, modeStays: true).changes.isEmpty && plan(own, modeStays: true).next == nil, "or their arguments', or a VR game's")
+        for known in [nil, .waiting, .seen] as [GameResolution.ScreenKnown?] {
+            let small = plan([oldMode: 0, width: 1280, height: 720], 5, known)
+            check(small.changes.isEmpty && small.next == known, "a window of another size stays (\(String(describing: known)): \(small))")
+        }
+        // Cat Quest (Unity 2022.2) as its first start on the TV left it on 1.1.2027: macOS took the menu bar and the title off the height.
+        let short = plan([newMode: 3, newDefault: 3, native: 0, width: 1920, height: 1018], 2022, size: tv)
+        check(short.changes == [newMode: 1, native: 1, height: 1080] && short.next == .waiting, "a window short of the screen by its title: full screen (\(short))")
+        for (window, screen, fills) in [(Size(width: 1920, height: 1018), tv, true), (Size(width: 1512, height: 914), macBook, true),
+                                        (Size(width: 3024, height: 1824), Size(width: 3024, height: 1964), true), (Size(width: 1512, height: 850), macBook, false),
+                                        (Size(width: 1920, height: 1080), Size(width: 1920, height: 1200), false), (Size(width: 1900, height: 1018), tv, false),
+                                        (Size(width: 1920, height: 1200), tv, false)] {
+            check(GameResolution.fillsScreen(window, [screen]) == fills, "\(window) on \(screen): \(fills ? "fills it" : "a size of its own")")
+        }
+        // "Hold the door!" as it stands on 31.12.2026, and a Unity 6 game, which keeps the window's size beside the full screen's.
+        check(plan([oldMode: 0, width: 1024, height: 768]).changes.isEmpty, "Unity's own first window, 1024×768, stays")
+        let six: [String: UInt32] = [newMode: 3, native: 1, width: 1512, height: 982, GameResolution.unityName("Screenmanager Resolution Window Width"): 1512,
+                                     GameResolution.unityName("Screenmanager Resolution Window Height"): 827]
+        check(plan(six, 6000).changes.isEmpty, "Unity 6: the window's own size counts, 1512×827")
+
+        let full = [newMode: 0, native: 1, width: 1512, height: 982] as [String: UInt32]
+        check(plan(full, 2021).changes.isEmpty && plan(full, 2021).next == .waiting, "in full screen at the right size: only noted, exclusive stays exclusive")
+        check(plan(full, 2021, .seen).next == .seen, "what was seen stays seen")
+        check(plan(full, 2021, .waiting).changes == [newMode: 0], "no picture since: the mode again, user.reg may lag behind the session")
+        check(plan(full, 2021, .seen, size: tv, modeStays: true).changes == [width: 1920, height: 1080], "a full screen's size is kept right in any case")
+    }
+
+    /// Every order of a few starts, for a build that opens in full screen, one that opens in a window and one that does so whatever is stored
+    /// for its first start. What has to hold: without a wish of the player's full screen by the second start with a picture;
+    /// a window the player picked is taken back once at most; one of another size never.
+    static func unityCourses() {
+        enum Step: CaseIterable { case plays, fails, failsInWindow, picksWindow, picksSmall, picksFull }
+        enum Build: CaseIterable { case full, window, stubborn }
+        struct World: Hashable {
+            var registry: [String: UInt32] = [:]
+            var known: GameResolution.ScreenKnown?
+            var wish: Step?
+            var pictures = 0, takenBack = 0
+        }
+        let screenWindow = [oldMode: 0, width: 1512, height: 982] as [String: UInt32]
+        var wrong: [String] = [], starts = 0
+        for build in Build.allCases {
+            var walked: Set<World> = [], open: [(World, [String])] = [(World(), ["\(build)"])]
+            while let (world, course) = open.popLast() {
+                guard walked.insert(world).inserted, course.count < 8 else { continue }
+                for step in Step.allCases {
+                    // Left out: a game seen in full screen before fails and leaves a window. It passes for the player's, whose window has to stay.
+                    if step == .failsInWindow, world.known == .seen { continue }
+                    var next = world
+                    starts += 1
+                    let first = world.registry[oldMode] == nil
+                    let plan = plan(next.registry, 5, next.known)
+                    next.registry.merge(plan.changes) { _, new in new }
+                    next.known = plan.next
+                    if first, build == .stubborn || build == .window && next.registry[oldMode] == nil { next.registry = screenWindow }
+                    let isFull = next.registry[oldMode] ?? 1 == 1, here = (course + ["\(step)"]).joined(separator: " → ")
+                    switch world.wish {
+                    case .picksWindow?, .picksSmall?:
+                        if isFull, world.registry[oldMode] == 0 { next.takenBack += 1 }
+                        if world.wish == .picksSmall ? isFull : next.takenBack > 1 { wrong.append("the player's window goes: \(here)") }
+                    default:
+                        if !isFull, world.pictures > 0 || build != .stubborn { wrong.append("a window nobody picked: \(here)") }
+                    }
+                    switch step {
+                    case .fails: break
+                    case .failsInWindow: if world.wish == nil { next.registry = screenWindow }
+                    default:
+                        if next.known == .waiting { next.known = .seen }
+                        next.pictures = min(next.pictures + 1, 2)
+                        if step == .picksWindow { next.registry = screenWindow }
+                        if step == .picksSmall { next.registry = [oldMode: 0, width: 1280, height: 720] }
+                        if step == .picksFull { next.registry = [oldMode: 1, width: 1512, height: 982] }
+                        if step != .plays { next.wish = step == .picksFull ? nil : step }
+                    }
+                    open.append((next, course + ["\(step)"]))
+                }
+            }
+        }
+        check(starts > 100, "the courses were walked (\(starts) starts)")
+        check(wrong.isEmpty, "\(wrong.count) courses of a Unity game's screen: \(wrong.prefix(3))")
     }
 
     static func unreal() {
@@ -424,6 +578,10 @@ struct GameResolutionTest {
         check(GameResolution.unityKeys(installDir: root.appendingPathComponent("Nested")) == [#"Software\Studio\Nested"#],
               "a Unity program one folder down")
         check(GameResolution.unityKeys(installDir: root.appendingPathComponent("Missing")).isEmpty, "no Unity, no key")
+        write("Overcooked2/Overcooked2_Data/globalgamemanagers", "\0\0\0\u{11}\0\0\05.6.6f2\0\0")
+        let programs = GameResolution.unityPrograms(installDir: root.appendingPathComponent("Overcooked2"))
+        check(programs.count == 1 && programs.first?.version == 5, "with the Unity that built it (\(programs))")
+        check(GameResolution.unityPrograms(installDir: root.appendingPathComponent("Nested")).first.map { $0.version == nil } == true, "unknown without its data")
 
         let prefix = root.appendingPathComponent("Prefix")
         let places = SaveTransfer.Places(prefix: prefix, windowsUser: "tester")

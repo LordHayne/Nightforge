@@ -78,6 +78,8 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       Nightforge oder den Spielen. Welche Einstellung es ist, klärt eine Runde von fünf Minuten am Fernseher (`docs/TODO.md`, „Blasses Bild am TCL“).
       25.12. (`claude/konsole-rest-04`): Die Spiel-Einstellungen haben kein „Sichern“ und „Abbrechen“ mehr; der Ablauf um den Bildmodus ist getestet,
       zwei Fehler darin sind behoben. Bei schlafenden Bildschirmen warten Bildmodus und Eröffnung aufs Aufwachen, am Fernseher noch nicht gesehen.
+- [ ] (ansehen) **Nach 0.4.0: Hintergrund blendet beim Weiterblättern weich um** (29.12.): Bisher fiel er für einen Moment auf die dunkle Fläche. Gebaut und
+      mit Test, an der Probe-Kopie gemessen, live noch nicht gesehen (`docs/TODO.md`).
 - [ ] (ansehen) **Hinweise nur beim fokussierten Eintrag** und eine **kleine Tour** beim allerersten Start: in den Einstellungen und Spiel-Einstellungen und als
       Tour gebaut, noch nicht live gesehen (`docs/TODO.md`, „Konsolenmodus von vorn bis hinten“).
 - [ ] (ansehen) **Ein Glas für alles** (Thomas 24.12.): Tastatur, Dialoge, Zeichen auf den Covern und Tastenhinweise im selben dunklen Glas, die Lichtnaht bleibt.
@@ -381,6 +383,19 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
       Ein anderes Limit auf D3DMetal startet Steam nicht mehr neu, weil es nur noch in der Erlaubnisdatei des Starts steht.
       Die Messrunde ist Block F in `docs/LIVETEST-0.4.md`.
 
+### 0.4.1: nur Fehlerbehebungen (Thomas 30.12.: „einige Fixes machen wir noch mit 0.4.x, große Banger bringen wir mit 0.5“)
+Zweig `claude/release-041`, ab `v0.4.0`. Was drin ist, was noch dazukommen kann und was fehlt: `docs/TODO.md`, „Release 0.4.1“.
+- [x] Cloud-Spielstände bei GOG und Epic: Ein Stand ersetzt nur noch den, aus dem er entstanden ist (in 0.4.0 konnten welche verloren gehen).
+- [x] Pause im Overlay (Verbindungen, Spielzeit, Spiele mit Cheat-Schutz laufen weiter), Shader aufräumen und leeren, Absturz nach dem ersten Bild, Warten auf Rockstar und
+      EA, Satz beim ersten Start, Einrichtung nach einem Download während des Spielens, Startseite im Konsolenmodus, zwei Schutzregeln für die Windows-Umgebung.
+- [x] Umlaute in Ordner- und Laufwerksnamen: Spiele werden dort erkannt und bekommen ihre Einstellungen, auch Unity-Spiele mit Umlaut im Titel. Das Beenden wartet dort auf ein laufendes Spiel.
+- [x] Minuten auf Akku drücken die gelernte Bildgrenze nicht mehr, und ein halber Download auf einem Laufwerk zählt nicht als wieder da.
+- Nicht dabei: Selbstprüfung ohne Steam und DualSense. Beides ist mehr als eine Fehlerbehebung und kommt mit 0.5.
+- [x] Aus Thomas' Runde am 1.1.2027: Unity-Spiele ab dem ersten Start im Vollbild, 4K am Fernseher bleibt auch bei Spielen mit eigenem Vollbild und kommt danach wieder, „Wie lief es?“ nur mit Anlass,
+      nach rechts in der Filterzeile der Bibliothek. Cloud-Spielstände (Block C) mit Epic und GOG bestanden.
+- DXMT 0.81 kommt nicht mit: Just Cause 4 blieb damit in einem von zwei Starts beim Laden stehen (1.1.2027). 0.5, sobald der Grund bekannt ist.
+- [ ] (Release) Testbau einspielen, Nachttest, Audit über alles seit `v0.4.0`, Live-Liste `docs/RELEASE-0.4.1-LIVE.md`. Push, Tag und Release erst mit Thomas' Ja.
+
 ### 0.5: VR, dazu „Mehr Stores“
 - [ ] (später) **VR ist das Hauptthema von 0.5** (Thomas 27.12. 21:44: nicht in 0.4.0). PC-VR auf der Quest 3 ohne Entwicklermodus, mit Koppeln und Start
       aus der Brille, die Bedienung als „Leinwand im Headset“ (Thomas 13.12.: „schön verpackt“). Der Prototyp und der Plan samt Stufen V1 und V2 liegen auf
@@ -668,8 +683,10 @@ bei Epic-Spielständen nach einem Umzug. Von 30 Fragen an Thomas sind 20 entschi
     - Gleiche Dateien auf beiden Seiten lösen nichts aus. `SaveTransfer.newerElsewhere` / `takeNewer`, Test in `tests/MacVersionTest/`.
     - „Komplett entfernen“ (4.3) nimmt diese Sicherungen mit nach „Dokumente“.
     - **Entschieden am 25.12. für GOG und Epic, nach 0.4.0:** beide Stände mit Datum zeigen, der Spieler wählt, der vorige Stand wird aus `Backups/` wieder angeboten.
+    - **GOG und Epic überschreiben nichts mehr** (30.12., `claude/spielstand-cloud-05`): Ein Stand ersetzt einen anderen nur, wenn er aus ihm hervorging; sonst bleiben beide, und nichts wird gelöscht, weil es auf einer Seite fehlt
+      (`docs/TODO.md`). Das gilt je Ordner, also getrennt für Windows- und Mac-Version. Runden, deren Ende Nightforge nicht sah, gehen beim nächsten Öffnen oder Start hoch. Ein Update des Spiels ersetzt keinen Stand mehr ohne Kopie, und eine offene Runde geht vorher hoch (31.12.). Bleibt ein Holen an einem vollen Laufwerk stecken und wird danach gespielt, liegt auch diese Runde in `Backups/`. Das Blatt zum Wählen ist entworfen, nicht gebaut: `docs/ENTWURF-SPIELSTAND-KONFLIKT.md`. Thomas wählt.
     - Offen: Steam-Cloud-Konflikt – Steams eigenes Fenster nach vorne holen und sagen, was zu tun ist. Dafür braucht es einen echten Konflikt zum Ausprobieren.
-    - Offen (Audit 24.12., `docs/AUDIT-0.4-DATEIEN.md` Befunde 2 und 3): ein dritter Fall, die Clouds von GOG und Epic. gogdl bewegt bei einem Konflikt nichts, Nightforge schreibt die Zeit trotzdem fort, und der Abgleich nach der nächsten Runde überschreibt die Cloud. legendary kennt keinen Konflikt: Das jüngere Datum gewinnt, die Stände hier werden vor dem Holen gelöscht, ohne Sicherung. Die Meldung „Dein Spielstand ist bei GOG.“ nach einem Konflikt ist behoben. Vor jedem Holen sichert Nightforge die Stände dieses Macs unsichtbar nach `Backups/` (die letzten drei je Spiel, `CloudSaveBackup`); die Wahl für den Spieler und ein Rückweg in der Oberfläche sind nicht gebaut.
+    - Bis 0.4.0 (Audit 24.12., `docs/AUDIT-0.4-DATEIEN.md` Befunde 2 und 3): ein dritter Fall, die Clouds von GOG und Epic. gogdl bewegt bei einem Konflikt nichts, Nightforge schreibt die Zeit trotzdem fort, und der Abgleich nach der nächsten Runde überschreibt die Cloud. legendary kennt keinen Konflikt: Das jüngere Datum gewinnt, die Stände hier werden vor dem Holen gelöscht, ohne Sicherung. Die Meldung „Dein Spielstand ist bei GOG.“ nach einem Konflikt ist behoben. Vor jedem Holen sichert Nightforge die Stände dieses Macs unsichtbar nach `Backups/` (die letzten drei je Spiel, seit 30.12. bis zu 20 und zusammen höchstens 1 GB, `CloudSaveBackup`); die Wahl für den Spieler und ein Rückweg in der Oberfläche sind nicht gebaut.
 
 - [x] **3.3 Automatisches Zurückrollen der Engine** · `L` · braucht 1.1 · lokal in `claude/engine-rollback-02a61e`
   - **Warum:** macOS-/Wine-Updates machen Spiele kaputt, die gestern liefen (siehe Whisky). Selbst-Heilung ist ein echtes Alleinstellungsmerkmal.

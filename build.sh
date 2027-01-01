@@ -132,13 +132,15 @@ fi
 # (wrapper/d3dmetal-pace.m), keeps macOS's locks whole there (wrapper/d3dmetal-registers.c) and tells a game there the
 # memory it really has (wrapper/d3dmetal-memory.m). In a game with a permit
 # (wrapper/play-permit.c) it switches the performance display while the game runs and looks at how the picture reaches the
-# screen (wrapper/game-window.m); in console mode Wine sees one screen (wrapper/one-screen.c). x86_64, loaded into Wine processes.
+# screen (wrapper/game-window.m), and wakes the waits a pause left asleep (wrapper/after-pause.c); in console mode Wine sees
+# one screen (wrapper/one-screen.c), and a game's own full screen keeps a sharp picture (wrapper/sharp-picture.c). x86_64, loaded into Wine processes.
 # Metal and QuartzCore not linked: d3dmetal-pace.m opens them in a process that has D3DMetal, no other loads them for it.
 clang -arch x86_64 -mmacosx-version-min=11.0 -dynamiclib -framework AppKit -framework CoreGraphics -Wall \
   -o "$OUT/Contents/Resources/hide-steam-dock.dylib" wrapper/hide-steam-dock.m wrapper/network-order.c \
   wrapper/d3dmetal-pace.m wrapper/d3dmetal-pace-rules.c wrapper/d3dmetal-registers.c \
   wrapper/d3dmetal-memory.m wrapper/d3dmetal-memory-rules.c \
   wrapper/play-permit.c wrapper/game-window.m wrapper/one-screen.c wrapper/frame-watch.m wrapper/frame-times.c \
+  wrapper/after-pause.c wrapper/sharp-picture.c \
   ${NIGHTFORGE_RELEASE:+-DNIGHTFORGE_RELEASE}
 
 # Starts Wine inside a macOS sandbox when that's switched on (wrapper/nightforge-sandbox.c; x86_64

@@ -287,7 +287,8 @@ extension GameAnalysis {
         analysis.antiCheatOnline = online.isEmpty ? nil : online
         let unknown = cheats.filter { $0.effect == .unknown }.map(\.name)
         analysis.antiCheatUnknown = unknown.isEmpty ? nil : unknown
-        analysis.launcher = found.launchers.first.map(FileDetection.launcherName)
+        // Before both the store's own word: an entry that is a launcher's address starts nothing else.
+        analysis.launcher = launchExecutable.flatMap(launcher(ofEntry:)) ?? found.launchers.first.map(FileDetection.launcherName)
             ?? launchers.first { $0.paths.contains(where: contents.has) }?.name
         analysis.usesWebView2 = contents.hasItem(named: "webview2loader.dll")
         analysis.usesDLSS = contents.hasItem(named: "nvngx_dlss.dll")
@@ -340,6 +341,13 @@ extension GameAnalysis {
         ("Rockstar Games Launcher", ["playgtav.exe", "playrdr2.exe", "rockstar-games-launcher.exe"]),
         ("Paradox Launcher", ["launcher-settings.json"]),
     ]
+
+    /// The launcher a store's launch entry goes to when it's an address instead of a program: Steam starts EA's games by
+    /// "steam2ea://launchgame/<app ID>?platform=steam…", older ones by "link2ea://…". Nil for a program.
+    static func launcher(ofEntry entry: String) -> String? {
+        let entry = entry.lowercased()
+        return ["steam2ea://", "link2ea://"].contains(where: entry.hasPrefix) ? "EA app" : nil
+    }
 
     private static func api(forDLL dll: String) -> API? {
         switch dll {

@@ -1,38 +1,53 @@
 {
  "build": {
-  "built": "2026-11-15T19:32:18Z",
+  "built": "2026-12-29T22:43:13Z",
   "engine": [
    "winecx@4.7.3",
    "d3dmetal@apple-3.0",
    "dxvk-macos@1.10.3-20230507",
-   "enginefix@4.7.3-4",
-   "gamepad@4.7.3-15",
-   "graphics@11.18-dxmt0.80-17",
+   "enginefix@4.7.3-20",
+   "gamepad@4.7.3-38",
+   "graphics@11.18-dxmt0.80-23",
    "moltenvk@1.4.2"
   ],
-  "mac": "Apple M5 · macOS 27.0",
-  "nightforge": "0.3.2",
-  "since": "2026-11-15T20:03:18Z",
+  "mac": "Apple M5 Pro · macOS 27.3",
+  "nightforge": "0.4.0",
+  "since": "2026-12-30T02:51:17Z",
   "sinceFrom": "firstRun"
  },
  "builds": [
   {
-   "built": "2026-11-15T19:32:18Z",
+   "built": "2026-12-29T22:43:13Z",
    "current": true,
    "engine": [
     "winecx@4.7.3",
     "d3dmetal@apple-3.0",
     "dxvk-macos@1.10.3-20230507",
-    "enginefix@4.7.3-4",
-    "gamepad@4.7.3-15",
-    "graphics@11.18-dxmt0.80-17",
+    "enginefix@4.7.3-20",
+    "gamepad@4.7.3-38",
+    "graphics@11.18-dxmt0.80-23",
     "moltenvk@1.4.2"
    ],
-   "nightforge": "0.3.2",
-   "since": "2026-11-15T20:03:18Z"
+   "nightforge": "0.4.0",
+   "since": "2026-12-30T02:51:17Z"
   },
   {
-   "built": "2026-11-14T18:40:47Z",
+   "built": "2026-12-28T02:12:23Z",
+   "current": false,
+   "engine": [
+    "winecx@4.7.3",
+    "d3dmetal@apple-3.0",
+    "dxvk-macos@1.10.3-20230507",
+    "enginefix@4.7.3-20",
+    "gamepad@4.7.3-38",
+    "graphics@11.18-dxmt0.80-23",
+    "moltenvk@1.4.2"
+   ],
+   "nightforge": "0.4.0",
+   "since": "2026-12-28T02:22:09Z"
+  },
+  {
+   "built": "2026-12-27T21:28:20Z",
    "current": false,
    "engine": [
     "winecx@4.7.3",
@@ -43,11 +58,11 @@
     "graphics@11.18-dxmt0.80-17",
     "moltenvk@1.4.2"
    ],
-   "nightforge": "0.3.2",
-   "since": "2026-11-14T18:41:38Z"
+   "nightforge": "0.4.0",
+   "since": "2026-12-27T22:12:47Z"
   },
   {
-   "built": null,
+   "built": "2026-12-25T03:30:56Z",
    "current": false,
    "engine": [
     "winecx@4.7.3",
@@ -58,17 +73,77 @@
     "graphics@11.18-dxmt0.80-17",
     "moltenvk@1.4.2"
    ],
-   "nightforge": "0.3.2",
-   "since": "2026-11-09T22:45:04Z"
+   "nightforge": "0.4.0",
+   "since": "2026-12-25T03:32:18Z"
+  },
+  {
+   "built": "2026-12-24T17:27:06Z",
+   "current": false,
+   "engine": [
+    "winecx@4.7.3",
+    "d3dmetal@apple-3.0",
+    "dxvk-macos@1.10.3-20230507",
+    "enginefix@4.7.3-4",
+    "gamepad@4.7.3-15",
+    "graphics@11.18-dxmt0.80-17",
+    "moltenvk@1.4.2"
+   ],
+   "nightforge": "0.3.7",
+   "since": "2026-12-24T17:27:57Z"
+  },
+  {
+   "built": "2026-12-24T13:34:38Z",
+   "current": false,
+   "engine": [
+    "winecx@4.7.3",
+    "d3dmetal@apple-3.0",
+    "dxvk-macos@1.10.3-20230507",
+    "enginefix@4.7.3-4",
+    "gamepad@4.7.3-15",
+    "graphics@11.18-dxmt0.80-17",
+    "moltenvk@1.4.2"
+   ],
+   "nightforge": "0.3.7",
+   "since": "2026-12-24T13:36:00Z"
+  },
+  {
+   "built": "2026-12-22T03:47:39Z",
+   "current": false,
+   "engine": [
+    "winecx@4.7.3",
+    "d3dmetal@apple-3.0",
+    "dxvk-macos@1.10.3-20230507",
+    "enginefix@4.7.3-4",
+    "gamepad@4.7.3-15",
+    "graphics@11.18-dxmt0.80-17",
+    "moltenvk@1.4.2"
+   ],
+   "nightforge": "0.3.7",
+   "since": "2026-12-22T06:14:02Z"
+  },
+  {
+   "built": "2026-12-21T23:30:34Z",
+   "current": false,
+   "engine": [
+    "winecx@4.7.3",
+    "d3dmetal@apple-3.0",
+    "dxvk-macos@1.10.3-20230507",
+    "enginefix@4.7.3-4",
+    "gamepad@4.7.3-15",
+    "graphics@11.18-dxmt0.80-17",
+    "moltenvk@1.4.2"
+   ],
+   "nightforge": "0.3.7",
+   "since": "2026-12-21T23:36:18Z"
   }
  ],
- "dataUntil": "2026-11-15T20:30:01Z",
+ "dataUntil": "2026-12-30T05:52:33Z",
  "formatVersion": 1,
  "games": [
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
-    "current": true,
+    "built": "2026-12-25T03:30:56Z",
+    "current": false,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
@@ -78,28 +153,28 @@
      "graphics@11.18-dxmt0.80-17",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-25T03:32:18Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:14:39Z",
-    "average": 39.9,
-    "frameLimit": 40,
-    "limitState": "held",
+    "at": "2026-12-25T04:02:18Z",
+    "average": 60,
+    "frameLimit": null,
+    "limitState": null,
     "ok": false,
     "public": false,
     "steady": false,
-    "way": "dxmt",
-    "why": "throttled"
+    "way": null,
+    "why": "limitUnknown"
    },
-   "key": "steam.2357570",
+   "key": "steam.2322010",
    "later": null,
    "location": "extern",
-   "name": "Overwatch®",
+   "name": "God of War Ragnarök",
    "platform": "windows",
    "played": {
-    "at": "2026-11-07T01:54:52Z",
+    "at": null,
     "average": null,
     "build": null,
     "frameLimit": null,
@@ -108,56 +183,56 @@
     "low": null,
     "ok": false,
     "onePercentLow": null,
-    "playedSeconds": 238,
+    "playedSeconds": null,
     "seconds": null,
-    "way": "dxmt",
-    "why": "tooShort"
+    "way": null,
+    "why": "never"
    },
-   "sizeBytes": 84222583639,
+   "sizeBytes": 188864554983,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:14:39Z",
+    "at": "2026-12-25T04:02:18Z",
     "by": "gameTest",
     "ok": true,
-    "way": "dxmt",
+    "way": null,
     "why": "ok"
    },
    "status": "start-geprueft",
    "store": "steam",
-   "storeID": "2357570"
+   "storeID": "2322010"
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
+    "built": "2026-12-29T22:43:13Z",
     "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:27:05Z",
-    "average": 38.1,
-    "frameLimit": 60,
-    "limitState": "noneOnWay",
-    "ok": false,
+    "at": "2026-12-30T03:00:24Z",
+    "average": 64,
+    "frameLimit": 0,
+    "limitState": "none",
+    "ok": true,
     "public": false,
     "steady": false,
-    "way": "d3dmetal",
-    "why": "throttled"
+    "way": "dxmt -dx11",
+    "why": "ok"
    },
-   "key": "epic.63a665088eb1480298f1e57943b225d8",
+   "key": "epic.Crow",
    "later": null,
    "location": "extern",
-   "name": "Marvel's Guardians of the Galaxy",
+   "name": "Dead Island 2",
    "platform": "windows",
    "played": {
     "at": null,
@@ -174,107 +249,46 @@
     "way": null,
     "why": "never"
    },
-   "sizeBytes": 82615812112,
+   "sizeBytes": 66819877521,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:27:05Z",
+    "at": "2026-12-30T03:00:24Z",
     "by": "gameTest",
     "ok": true,
-    "way": "d3dmetal",
+    "way": "dxmt -dx11",
     "why": "ok"
    },
    "status": "start-geprueft",
    "store": "epic",
-   "storeID": "63a665088eb1480298f1e57943b225d8"
+   "storeID": "Crow"
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
+    "built": "2026-12-29T22:43:13Z",
     "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:17:09Z",
-    "average": 73.7,
+    "at": "2026-12-30T04:21:45Z",
+    "average": 57.2,
     "frameLimit": 60,
-    "limitState": "noneOnWay",
-    "ok": false,
-    "public": false,
-    "steady": false,
-    "way": "d3dmetal",
-    "why": "throttled"
-   },
-   "key": "epic.fa4240e57a3c46b39f169041b7811293",
-   "later": null,
-   "location": "extern",
-   "name": "Hogwarts Legacy",
-   "platform": "windows",
-   "played": {
-    "at": null,
-    "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "never"
-   },
-   "sizeBytes": 76700981001,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-15T20:17:09Z",
-    "by": "gameTest",
+    "limitState": "held",
     "ok": true,
-    "way": "d3dmetal",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "epic",
-   "storeID": "fa4240e57a3c46b39f169041b7811293"
-  },
-  {
-   "build": {
-    "built": "2026-11-15T19:32:18Z",
-    "current": true,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-15T20:24:31Z",
-    "average": 45.2,
-    "frameLimit": 60,
-    "limitState": "notReached",
-    "ok": false,
     "public": false,
     "steady": false,
     "way": "dxmt",
-    "why": "throttled"
+    "why": "ok"
    },
    "key": "epic.Kakopo",
    "later": null,
@@ -299,8 +313,8 @@
    "sizeBytes": 50528184896,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:24:31Z",
-    "by": "gameTest",
+    "at": "2026-12-30T04:21:45Z",
+    "by": "evidence",
     "ok": true,
     "way": "dxmt",
     "why": "ok"
@@ -311,36 +325,36 @@
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
+    "built": "2026-12-29T22:43:13Z",
     "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:11:56Z",
-    "average": 112.5,
+    "at": "2026-12-30T04:30:13Z",
+    "average": 59.7,
     "frameLimit": 60,
-    "limitState": "noneOnWay",
-    "ok": false,
+    "limitState": "held",
+    "ok": true,
     "public": false,
     "steady": false,
-    "way": "d3dmetal",
-    "why": "throttled"
+    "way": "dxmt -dx11",
+    "why": "ok"
    },
-   "key": "steam.1426210",
+   "key": "steam.1623730",
    "later": null,
    "location": "extern",
-   "name": "It Takes Two",
+   "name": "Palworld",
    "platform": "windows",
    "played": {
     "at": null,
@@ -357,51 +371,51 @@
     "way": null,
     "why": "never"
    },
-   "sizeBytes": 48392303260,
+   "sizeBytes": 42348640700,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:11:56Z",
-    "by": "gameTest",
+    "at": "2026-12-30T04:30:18Z",
+    "by": "evidence",
     "ok": true,
-    "way": "d3dmetal",
+    "way": "dxmt -dx11",
     "why": "ok"
    },
    "status": "start-geprueft",
    "store": "steam",
-   "storeID": "1426210"
+   "storeID": "1623730"
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
+    "built": "2026-12-29T22:43:13Z",
     "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:23:19Z",
-    "average": 86.3,
+    "at": "2026-12-30T05:49:30Z",
+    "average": 59.8,
     "frameLimit": 60,
     "limitState": "noneOnWay",
     "ok": false,
     "public": false,
-    "steady": false,
+    "steady": true,
     "way": "d3dmetal",
-    "why": "throttled"
+    "why": "steady"
    },
-   "key": "epic.Calluna",
+   "key": "epic.ea8df71f923649a193ab1c1fded7e1b3",
    "later": null,
    "location": "extern",
-   "name": "Control",
+   "name": "Ghostrunner",
    "platform": "windows",
    "played": {
     "at": null,
@@ -418,107 +432,46 @@
     "way": null,
     "why": "never"
    },
-   "sizeBytes": 45010292103,
+   "sizeBytes": 36709584439,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:23:19Z",
-    "by": "gameTest",
+    "at": "2026-12-30T05:49:32Z",
+    "by": "evidence",
     "ok": true,
     "way": "d3dmetal",
     "why": "ok"
    },
    "status": "start-geprueft",
    "store": "epic",
-   "storeID": "Calluna"
+   "storeID": "ea8df71f923649a193ab1c1fded7e1b3"
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
+    "built": "2026-12-29T22:43:13Z",
     "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:22:06Z",
-    "average": 118.2,
-    "frameLimit": 60,
-    "limitState": "noneOnWay",
-    "ok": false,
-    "public": false,
-    "steady": false,
-    "way": "d3dmetal",
-    "why": "throttled"
-   },
-   "key": "epic.f7cc1c999ac146f39b356f53e3489514",
-   "later": null,
-   "location": "extern",
-   "name": "Rise of the Tomb Raider: 20 Year Celebration",
-   "platform": "windows",
-   "played": {
-    "at": null,
-    "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "never"
-   },
-   "sizeBytes": 38583062825,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-15T20:22:06Z",
-    "by": "gameTest",
-    "ok": true,
-    "way": "d3dmetal",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "epic",
-   "storeID": "f7cc1c999ac146f39b356f53e3489514"
-  },
-  {
-   "build": {
-    "built": "2026-11-15T19:32:18Z",
-    "current": true,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-15T20:10:37Z",
-    "average": 59.6,
+    "at": "2026-12-30T04:34:30Z",
+    "average": 59.9,
     "frameLimit": 60,
     "limitState": "held",
-    "ok": false,
+    "ok": true,
     "public": false,
     "steady": false,
     "way": "dxmt",
-    "why": "throttled"
+    "why": "ok"
    },
    "key": "steam.287700",
    "later": null,
@@ -543,8 +496,8 @@
    "sizeBytes": 31106322849,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:10:37Z",
-    "by": "gameTest",
+    "at": "2026-12-30T04:34:31Z",
+    "by": "evidence",
     "ok": true,
     "way": "dxmt",
     "why": "ok"
@@ -555,31 +508,214 @@
   },
   {
    "build": {
-    "built": "2026-11-14T18:40:47Z",
-    "current": false,
+    "built": "2026-12-29T22:43:13Z",
+    "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-14T18:41:38Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-14T19:38:03Z",
-    "average": 105.1,
-    "frameLimit": 0,
-    "limitState": "none",
+    "at": "2026-12-30T04:38:51Z",
+    "average": 59.1,
+    "frameLimit": 60,
+    "limitState": "held",
     "ok": true,
     "public": false,
     "steady": false,
-    "way": "wined3d",
+    "way": "dxmt",
     "why": "ok"
+   },
+   "key": "epic.674b8fb570594e5db2f986a4fddc4de9",
+   "later": null,
+   "location": "extern",
+   "name": "My Time at Sandrock",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 29981194832,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-30T04:38:52Z",
+    "by": "evidence",
+    "ok": true,
+    "way": "dxmt",
+    "why": "ok"
+   },
+   "status": "start-geprueft",
+   "store": "epic",
+   "storeID": "674b8fb570594e5db2f986a4fddc4de9"
+  },
+  {
+   "build": {
+    "built": "2026-12-29T22:43:13Z",
+    "current": true,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": "2026-12-30T02:55:53Z",
+    "average": 59.7,
+    "frameLimit": 60,
+    "limitState": "held",
+    "ok": true,
+    "public": false,
+    "steady": false,
+    "way": "dxmt -force-d3d11",
+    "why": "ok"
+   },
+   "key": "steam.2421750",
+   "later": null,
+   "location": "intern",
+   "name": "Gunman Contracts - Stand Alone",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 20433469487,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-30T02:56:10Z",
+    "by": "evidence",
+    "ok": true,
+    "way": "dxmt -force-d3d11",
+    "why": "ok"
+   },
+   "status": "start-geprueft",
+   "store": "steam",
+   "storeID": "2421750"
+  },
+  {
+   "build": {
+    "built": "2026-12-29T22:43:13Z",
+    "current": true,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": "2026-12-30T04:25:54Z",
+    "average": 59.8,
+    "frameLimit": 60,
+    "limitState": "held",
+    "ok": true,
+    "public": false,
+    "steady": false,
+    "way": "dxmt -dx11",
+    "why": "ok"
+   },
+   "key": "steam.2129530",
+   "later": null,
+   "location": "extern",
+   "name": "REANIMAL",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 18713947099,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-30T04:25:54Z",
+    "by": "evidence",
+    "ok": true,
+    "way": "dxmt -dx11",
+    "why": "ok"
+   },
+   "status": "start-geprueft",
+   "store": "steam",
+   "storeID": "2129530"
+  },
+  {
+   "build": {
+    "built": "2026-12-29T22:43:13Z",
+    "current": true,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": "2026-12-30T03:08:42Z",
+    "average": null,
+    "frameLimit": 0,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": "wined3d",
+    "why": "wayReportsNone"
    },
    "key": "epic.d2da64bd4c4e422da4b1a88041492a3a",
    "later": null,
@@ -604,8 +740,8 @@
    "sizeBytes": 17357748207,
    "skipped": null,
    "start": {
-    "at": "2026-11-14T19:38:03Z",
-    "by": "gameTest",
+    "at": "2026-12-30T03:08:44Z",
+    "by": "evidence",
     "ok": true,
     "way": "wined3d",
     "why": "ok"
@@ -616,222 +752,156 @@
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
+    "built": "2026-12-28T02:12:23Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.4.0",
+    "since": "2026-12-28T02:22:09Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": "2026-12-28T02:22:09Z",
+    "average": 60,
+    "frameLimit": 60,
+    "limitState": "noneOnWay",
+    "ok": false,
+    "public": false,
+    "steady": true,
+    "way": "d3dmetal",
+    "why": "steady"
+   },
+   "key": "steam.1106840",
+   "later": null,
+   "location": "extern",
+   "name": "Hydroneer",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 13207461167,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-28T02:22:09Z",
+    "by": "gameTest",
+    "ok": true,
+    "way": "d3dmetal",
+    "why": "ok"
+   },
+   "status": "start-geprueft",
+   "store": "steam",
+   "storeID": "1106840"
+  },
+  {
+   "build": {
+    "built": "2026-12-27T21:28:20Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.4.0",
+    "since": "2026-12-27T22:12:47Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": "2026-12-27T22:21:16Z",
+    "average": 59.2,
+    "frameLimit": 60,
+    "limitState": "noneOnWay",
+    "ok": false,
+    "public": false,
+    "steady": true,
+    "way": "d3dmetal",
+    "why": "steady"
+   },
+   "key": "epic.9d943a160fa841859ac5c1f233789fcb",
+   "later": null,
+   "location": "extern",
+   "name": "Deliver Us Mars",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 13075310190,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-27T22:21:16Z",
+    "by": "gameTest",
+    "ok": true,
+    "way": "d3dmetal",
+    "why": "ok"
+   },
+   "status": "start-geprueft",
+   "store": "epic",
+   "storeID": "9d943a160fa841859ac5c1f233789fcb"
+  },
+  {
+   "build": {
+    "built": "2026-12-29T22:43:13Z",
     "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:08:53Z",
-    "average": 59.2,
-    "frameLimit": 60,
-    "limitState": "held",
-    "ok": false,
-    "public": false,
-    "steady": false,
-    "way": "dxmt -dx11",
-    "why": "throttled"
-   },
-   "key": "steam.2129530",
-   "later": null,
-   "location": "extern",
-   "name": "REANIMAL",
-   "platform": "windows",
-   "played": {
-    "at": null,
+    "at": "2026-12-30T03:04:34Z",
     "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "never"
-   },
-   "sizeBytes": 17112452967,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-15T20:08:53Z",
-    "by": "gameTest",
-    "ok": true,
-    "way": "dxmt -dx11",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "steam",
-   "storeID": "2129530"
-  },
-  {
-   "build": {
-    "built": "2026-11-14T18:40:47Z",
-    "current": false,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-14T18:41:38Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-14T19:54:22Z",
-    "average": null,
-    "frameLimit": null,
+    "frameLimit": 0,
     "limitState": null,
     "ok": false,
     "public": false,
     "steady": false,
-    "way": "mac",
+    "way": "wined3d",
     "why": "wayReportsNone"
    },
-   "key": "steam.203160",
-   "later": null,
-   "location": "extern",
-   "name": "Tomb Raider",
-   "platform": "mac",
-   "played": {
-    "at": null,
-    "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "macVersion"
-   },
-   "sizeBytes": 16493299501,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-14T19:54:22Z",
-    "by": "gameTest",
-    "ok": true,
-    "way": "mac",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "steam",
-   "storeID": "203160"
-  },
-  {
-   "build": {
-    "built": "2026-11-14T18:40:47Z",
-    "current": false,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-14T18:41:38Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-14T18:51:33Z",
-    "average": 23.9,
-    "frameLimit": 0,
-    "limitState": "none",
-    "ok": false,
-    "public": false,
-    "steady": true,
-    "way": "wined3d",
-    "why": "steady"
-   },
-   "key": "steam.550",
-   "later": null,
-   "location": "extern",
-   "name": "Left 4 Dead 2",
-   "platform": "windows",
-   "played": {
-    "at": null,
-    "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "never"
-   },
-   "sizeBytes": 14964354280,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-14T18:51:33Z",
-    "by": "gameTest",
-    "ok": true,
-    "way": "wined3d",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "steam",
-   "storeID": "550"
-  },
-  {
-   "build": {
-    "built": "2026-11-14T18:40:47Z",
-    "current": false,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-14T18:41:38Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-14T19:23:16Z",
-    "average": 210.4,
-    "frameLimit": 0,
-    "limitState": "none",
-    "ok": true,
-    "public": false,
-    "steady": false,
-    "way": "wined3d",
-    "why": "ok"
-   },
    "key": "epic.Heron",
-   "later": {
-    "at": "2026-11-14T23:40:00Z",
-    "by": "gameTest",
-    "count": 1,
-    "why": "noPicture"
-   },
+   "later": null,
    "location": "extern",
    "name": "Alan Wake",
    "platform": "windows",
@@ -853,8 +923,8 @@
    "sizeBytes": 9666507981,
    "skipped": null,
    "start": {
-    "at": "2026-11-14T19:23:16Z",
-    "by": "gameTest",
+    "at": "2026-12-30T03:04:35Z",
+    "by": "evidence",
     "ok": true,
     "way": "wined3d",
     "why": "ok"
@@ -865,68 +935,7 @@
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
-    "current": true,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-15T20:20:47Z",
-    "average": 59.9,
-    "frameLimit": 60,
-    "limitState": "held",
-    "ok": false,
-    "public": false,
-    "steady": false,
-    "way": "dxmt",
-    "why": "throttled"
-   },
-   "key": "epic.b2e00fc16632475782a7730d1bd7cb60",
-   "later": null,
-   "location": "extern",
-   "name": "Frostpunk",
-   "platform": "windows",
-   "played": {
-    "at": null,
-    "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "never"
-   },
-   "sizeBytes": 9640470926,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-15T20:20:47Z",
-    "by": "gameTest",
-    "ok": true,
-    "way": "dxmt",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "epic",
-   "storeID": "b2e00fc16632475782a7730d1bd7cb60"
-  },
-  {
-   "build": {
-    "built": "2026-11-14T18:40:47Z",
+    "built": "2026-12-27T21:28:20Z",
     "current": false,
     "engine": [
      "winecx@4.7.3",
@@ -937,203 +946,20 @@
      "graphics@11.18-dxmt0.80-17",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-14T18:41:38Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-27T22:12:47Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-14T19:49:49Z",
-    "average": null,
-    "frameLimit": null,
-    "limitState": null,
-    "ok": false,
-    "public": false,
-    "steady": false,
-    "way": "mac",
-    "why": "wayReportsNone"
-   },
-   "key": "steam.1815780",
-   "later": null,
-   "location": "extern",
-   "name": "Asphalt Legends",
-   "platform": "mac",
-   "played": {
-    "at": null,
-    "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "macVersion"
-   },
-   "sizeBytes": 9064369430,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-14T19:49:49Z",
-    "by": "gameTest",
-    "ok": true,
-    "way": "mac",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "steam",
-   "storeID": "1815780"
-  },
-  {
-   "build": {
-    "built": "2026-11-14T18:40:47Z",
-    "current": false,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-14T18:41:38Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-14T18:55:18Z",
-    "average": 47.6,
-    "frameLimit": 0,
-    "limitState": "none",
-    "ok": true,
-    "public": false,
-    "steady": false,
-    "way": "wined3d",
-    "why": "ok"
-   },
-   "key": "steam.35140",
-   "later": null,
-   "location": "extern",
-   "name": "Batman: Arkham Asylum GOTY Edition",
-   "platform": "windows",
-   "played": {
-    "at": null,
-    "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "never"
-   },
-   "sizeBytes": 8471095333,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-14T18:55:18Z",
-    "by": "gameTest",
-    "ok": true,
-    "way": "wined3d",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "steam",
-   "storeID": "35140"
-  },
-  {
-   "build": {
-    "built": "2026-11-14T18:40:47Z",
-    "current": false,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-14T18:41:38Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-14T19:45:58Z",
-    "average": 119.5,
-    "frameLimit": 0,
-    "limitState": "none",
-    "ok": true,
-    "public": false,
-    "steady": false,
-    "way": "wined3d",
-    "why": "ok"
-   },
-   "key": "gog.1816059595",
-   "later": null,
-   "location": "extern",
-   "name": "Mafia II (Classic)",
-   "platform": "windows",
-   "played": {
-    "at": null,
-    "average": null,
-    "build": null,
-    "frameLimit": null,
-    "limitState": null,
-    "logged": null,
-    "low": null,
-    "ok": false,
-    "onePercentLow": null,
-    "playedSeconds": null,
-    "seconds": null,
-    "way": null,
-    "why": "never"
-   },
-   "sizeBytes": 8441968765,
-   "skipped": null,
-   "start": {
-    "at": "2026-11-14T19:45:58Z",
-    "by": "gameTest",
-    "ok": true,
-    "way": "wined3d",
-    "why": "ok"
-   },
-   "status": "start-geprueft",
-   "store": "gog",
-   "storeID": "1816059595"
-  },
-  {
-   "build": {
-    "built": "2026-11-15T19:32:18Z",
-    "current": true,
-    "engine": [
-     "winecx@4.7.3",
-     "d3dmetal@apple-3.0",
-     "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
-     "moltenvk@1.4.2"
-    ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
-   },
-   "byHand": null,
-   "firstMinutes": {
-    "at": "2026-11-15T20:03:23Z",
-    "average": 232.5,
+    "at": "2026-12-27T22:16:33Z",
+    "average": 58.6,
     "frameLimit": 60,
     "limitState": "noneOnWay",
-    "ok": false,
+    "ok": true,
     "public": false,
     "steady": false,
     "way": "d3dmetal",
-    "why": "throttled"
+    "why": "ok"
    },
    "key": "steam.3132990",
    "later": null,
@@ -1158,7 +984,7 @@
    "sizeBytes": 8365222843,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:03:23Z",
+    "at": "2026-12-27T22:16:33Z",
     "by": "gameTest",
     "ok": true,
     "way": "d3dmetal",
@@ -1170,31 +996,31 @@
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
+    "built": "2026-12-29T22:43:13Z",
     "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:13:26Z",
-    "average": 58.1,
+    "at": "2026-12-30T04:42:48Z",
+    "average": 58.8,
     "frameLimit": 60,
     "limitState": "held",
-    "ok": false,
+    "ok": true,
     "public": false,
     "steady": false,
-    "way": "dxvk",
-    "why": "throttled"
+    "way": "dxmt",
+    "why": "ok"
    },
    "key": "steam.3907790",
    "later": null,
@@ -1216,13 +1042,13 @@
     "way": null,
     "why": "never"
    },
-   "sizeBytes": 7378673630,
+   "sizeBytes": 8246275272,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:13:26Z",
-    "by": "gameTest",
+    "at": "2026-12-30T04:42:48Z",
+    "by": "evidence",
     "ok": true,
-    "way": "dxvk",
+    "way": "dxmt",
     "why": "ok"
    },
    "status": "start-geprueft",
@@ -1231,39 +1057,39 @@
   },
   {
    "build": {
-    "built": "2026-11-15T19:32:18Z",
+    "built": "2026-12-29T22:43:13Z",
     "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-15T20:03:18Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-15T20:15:54Z",
-    "average": 53.6,
+    "at": "2026-12-30T05:44:35Z",
+    "average": 59.7,
     "frameLimit": 60,
-    "limitState": "notReached",
-    "ok": false,
+    "limitState": "held",
+    "ok": true,
     "public": false,
     "steady": false,
-    "way": "dxmt -dx11",
-    "why": "throttled"
+    "way": "dxmt",
+    "why": "ok"
    },
-   "key": "epic.Curry",
+   "key": "epic.a334978574a840d594c31521592925f3",
    "later": null,
    "location": "extern",
-   "name": "ABZU",
+   "name": "Shadow Tactics Blades of the Shogun",
    "platform": "windows",
    "played": {
-    "at": "2026-11-09T18:41:28Z",
+    "at": null,
     "average": null,
     "build": null,
     "frameLimit": null,
@@ -1272,57 +1098,57 @@
     "low": null,
     "ok": false,
     "onePercentLow": null,
-    "playedSeconds": 28,
+    "playedSeconds": null,
     "seconds": null,
-    "way": "dxmt -dx11",
-    "why": "tooShort"
+    "way": null,
+    "why": "never"
    },
-   "sizeBytes": 4818969865,
+   "sizeBytes": 4517894674,
    "skipped": null,
    "start": {
-    "at": "2026-11-15T20:15:54Z",
-    "by": "gameTest",
+    "at": "2026-12-30T05:44:37Z",
+    "by": "evidence",
     "ok": true,
-    "way": "dxmt -dx11",
+    "way": "dxmt",
     "why": "ok"
    },
    "status": "start-geprueft",
    "store": "epic",
-   "storeID": "Curry"
+   "storeID": "a334978574a840d594c31521592925f3"
   },
   {
    "build": {
-    "built": "2026-11-14T18:40:47Z",
-    "current": false,
+    "built": "2026-12-29T22:43:13Z",
+    "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-14T18:41:38Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-14T19:58:30Z",
+    "at": "2026-12-30T05:36:27Z",
     "average": null,
-    "frameLimit": null,
+    "frameLimit": 0,
     "limitState": null,
     "ok": false,
     "public": false,
     "steady": false,
-    "way": "mac",
+    "way": "wined3d",
     "why": "wayReportsNone"
    },
-   "key": "steam.892970",
+   "key": "epic.Freesia",
    "later": null,
    "location": "extern",
-   "name": "Valheim",
-   "platform": "mac",
+   "name": "The Stanley Parable",
+   "platform": "windows",
    "played": {
     "at": null,
     "average": null,
@@ -1336,54 +1162,54 @@
     "playedSeconds": null,
     "seconds": null,
     "way": null,
-    "why": "macVersion"
+    "why": "never"
    },
-   "sizeBytes": 4586639854,
+   "sizeBytes": 2218556349,
    "skipped": null,
    "start": {
-    "at": "2026-11-14T19:58:30Z",
-    "by": "gameTest",
+    "at": "2026-12-30T05:36:30Z",
+    "by": "evidence",
     "ok": true,
-    "way": "mac",
+    "way": "wined3d",
     "why": "ok"
    },
    "status": "start-geprueft",
-   "store": "steam",
-   "storeID": "892970"
+   "store": "epic",
+   "storeID": "Freesia"
   },
   {
    "build": {
-    "built": null,
-    "current": false,
+    "built": "2026-12-29T22:43:13Z",
+    "current": true,
     "engine": [
      "winecx@4.7.3",
      "d3dmetal@apple-3.0",
      "dxvk-macos@1.10.3-20230507",
-     "enginefix@4.7.3-4",
-     "gamepad@4.7.3-15",
-     "graphics@11.18-dxmt0.80-17",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
      "moltenvk@1.4.2"
     ],
-    "nightforge": "0.3.2",
-    "since": "2026-11-09T22:45:04Z"
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
    },
    "byHand": null,
    "firstMinutes": {
-    "at": "2026-11-10T00:03:05Z",
+    "at": "2026-12-30T05:40:33Z",
     "average": null,
-    "frameLimit": null,
+    "frameLimit": 0,
     "limitState": null,
     "ok": false,
     "public": false,
     "steady": false,
-    "way": "mac",
+    "way": "wined3d",
     "why": "wayReportsNone"
    },
-   "key": "steam.442070",
+   "key": "epic.818447bb519b46d48d365d5753362796",
    "later": null,
    "location": "extern",
-   "name": "Drawful 2",
-   "platform": "mac",
+   "name": "Sonic Mania",
+   "platform": "windows",
    "played": {
     "at": null,
     "average": null,
@@ -1397,24 +1223,160 @@
     "playedSeconds": null,
     "seconds": null,
     "way": null,
-    "why": "macVersion"
+    "why": "never"
    },
-   "sizeBytes": 255374152,
-   "skipped": "update",
+   "sizeBytes": 221438524,
+   "skipped": null,
    "start": {
-    "at": "2026-11-10T00:03:05Z",
-    "by": "gameTest",
+    "at": "2026-12-30T05:40:33Z",
+    "by": "evidence",
+    "ok": true,
+    "way": "wined3d",
+    "why": "ok"
+   },
+   "status": "start-geprueft",
+   "store": "epic",
+   "storeID": "818447bb519b46d48d365d5753362796"
+  },
+  {
+   "build": {
+    "built": "2026-12-27T21:28:20Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.4.0",
+    "since": "2026-12-27T22:12:47Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": "2026-12-27T22:22:44Z",
+    "average": 52.7,
+    "frameLimit": 60,
+    "limitState": "noneOnWay",
+    "ok": true,
+    "public": false,
+    "steady": false,
+    "way": "d3dmetal",
+    "why": "ok"
+   },
+   "key": "epic.fa4240e57a3c46b39f169041b7811293",
+   "later": null,
+   "location": "extern",
+   "name": "Hogwarts Legacy",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
     "ok": false,
-    "way": "mac",
-    "why": "tooShort"
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 0,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-27T22:22:44Z",
+    "by": "gameTest",
+    "ok": true,
+    "way": "d3dmetal",
+    "why": "ok"
+   },
+   "status": "start-geprueft",
+   "store": "epic",
+   "storeID": "fa4240e57a3c46b39f169041b7811293"
+  },
+  {
+   "build": {
+    "built": "2026-12-22T03:47:39Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.3.7",
+    "since": "2026-12-22T06:14:02Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": null,
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": null,
+    "why": "never"
+   },
+   "key": "steam.1426210",
+   "later": null,
+   "location": "extern",
+   "name": "It Takes Two",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 48306095150,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-22T07:12:40Z",
+    "by": "evidence",
+    "ok": false,
+    "way": "d3dmetal",
+    "why": "endedEarly"
    },
    "status": "offen",
    "store": "steam",
-   "storeID": "442070"
+   "storeID": "1426210"
   },
   {
-   "build": null,
-   "byHand": "versionSwitch",
+   "build": {
+    "built": "2026-12-24T13:34:38Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.3.7",
+    "since": "2026-12-24T13:36:00Z"
+   },
+   "byHand": null,
    "firstMinutes": {
     "at": null,
     "average": null,
@@ -1447,6 +1409,283 @@
     "why": "macVersion"
    },
    "sizeBytes": 33640621009,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-24T14:10:00Z",
+    "by": "gameTest",
+    "ok": false,
+    "way": "mac",
+    "why": "neededPlayer"
+   },
+   "status": "offen",
+   "store": "steam",
+   "storeID": "239140"
+  },
+  {
+   "build": {
+    "built": "2026-12-29T22:43:13Z",
+    "current": true,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-20",
+     "gamepad@4.7.3-38",
+     "graphics@11.18-dxmt0.80-23",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.4.0",
+    "since": "2026-12-30T02:51:17Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": null,
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": null,
+    "why": "never"
+   },
+   "key": "epic.Emu",
+   "later": null,
+   "location": "extern",
+   "name": "SOMA",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 22135665021,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-30T05:48:42Z",
+    "by": "evidence",
+    "ok": false,
+    "way": "dxmt",
+    "why": "crashAfterPicture"
+   },
+   "status": "offen",
+   "store": "epic",
+   "storeID": "Emu"
+  },
+  {
+   "build": {
+    "built": "2026-12-21T23:30:34Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.3.7",
+    "since": "2026-12-21T23:36:18Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": null,
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": null,
+    "why": "never"
+   },
+   "key": "steam.220240",
+   "later": null,
+   "location": "extern",
+   "name": "Far Cry® 3",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 12460389619,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-21T23:41:22Z",
+    "by": "evidence",
+    "ok": false,
+    "way": "dxmt",
+    "why": "endedEarly"
+   },
+   "status": "offen",
+   "store": "steam",
+   "storeID": "220240"
+  },
+  {
+   "build": null,
+   "byHand": null,
+   "firstMinutes": {
+    "at": null,
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": null,
+    "why": "never"
+   },
+   "key": "gog.1816059595",
+   "later": null,
+   "location": "extern",
+   "name": "Mafia II (Classic)",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 8455069696,
+   "skipped": null,
+   "start": {
+    "at": null,
+    "by": null,
+    "ok": false,
+    "way": null,
+    "why": "never"
+   },
+   "status": "offen",
+   "store": "gog",
+   "storeID": "1816059595"
+  },
+  {
+   "build": {
+    "built": "2026-12-22T03:47:39Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.3.7",
+    "since": "2026-12-22T06:14:02Z"
+   },
+   "byHand": null,
+   "firstMinutes": {
+    "at": null,
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": null,
+    "why": "never"
+   },
+   "key": "steam.361420",
+   "later": null,
+   "location": "extern",
+   "name": "ASTRONEER",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 4469265778,
+   "skipped": null,
+   "start": {
+    "at": "2026-12-22T06:28:30Z",
+    "by": "evidence",
+    "ok": false,
+    "way": "d3dmetal",
+    "why": "endedEarly"
+   },
+   "status": "offen",
+   "store": "steam",
+   "storeID": "361420"
+  },
+  {
+   "build": null,
+   "byHand": "versionSwitch",
+   "firstMinutes": {
+    "at": null,
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": null,
+    "why": "never"
+   },
+   "key": "steam.203160",
+   "later": null,
+   "location": "extern",
+   "name": "Tomb Raider",
+   "platform": "mac",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "macVersion"
+   },
+   "sizeBytes": 16493299501,
    "skipped": "versionSwitch",
    "start": {
     "at": null,
@@ -1457,26 +1696,195 @@
    },
    "status": "von-hand",
    "store": "steam",
-   "storeID": "239140"
+   "storeID": "203160"
+  },
+  {
+   "build": {
+    "built": "2026-12-24T13:34:38Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.3.7",
+    "since": "2026-12-24T13:36:00Z"
+   },
+   "byHand": "versionSwitch",
+   "firstMinutes": {
+    "at": null,
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": null,
+    "why": "never"
+   },
+   "key": "steam.35140",
+   "later": null,
+   "location": "extern",
+   "name": "Batman: Arkham Asylum GOTY Edition",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 8471095333,
+   "skipped": "versionSwitch",
+   "start": {
+    "at": "2026-12-24T14:28:04Z",
+    "by": "evidence",
+    "ok": false,
+    "way": "wined3d",
+    "why": "endedEarly"
+   },
+   "status": "von-hand",
+   "store": "steam",
+   "storeID": "35140"
+  },
+  {
+   "build": {
+    "built": "2026-12-24T17:27:06Z",
+    "current": false,
+    "engine": [
+     "winecx@4.7.3",
+     "d3dmetal@apple-3.0",
+     "dxvk-macos@1.10.3-20230507",
+     "enginefix@4.7.3-4",
+     "gamepad@4.7.3-15",
+     "graphics@11.18-dxmt0.80-17",
+     "moltenvk@1.4.2"
+    ],
+    "nightforge": "0.3.7",
+    "since": "2026-12-24T17:27:57Z"
+   },
+   "byHand": "versionSwitch",
+   "firstMinutes": {
+    "at": "2026-12-24T17:44:28Z",
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": "mac",
+    "why": "wayReportsNone"
+   },
+   "key": "steam.892970",
+   "later": null,
+   "location": "extern",
+   "name": "Valheim",
+   "platform": "mac",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "macVersion"
+   },
+   "sizeBytes": 4586664495,
+   "skipped": "versionSwitch",
+   "start": {
+    "at": "2026-12-24T17:44:28Z",
+    "by": "gameTest",
+    "ok": false,
+    "way": "mac",
+    "why": "tooShort"
+   },
+   "status": "von-hand",
+   "store": "steam",
+   "storeID": "892970"
+  },
+  {
+   "build": null,
+   "byHand": "vrOnly",
+   "firstMinutes": {
+    "at": null,
+    "average": null,
+    "frameLimit": null,
+    "limitState": null,
+    "ok": false,
+    "public": false,
+    "steady": false,
+    "way": null,
+    "why": "never"
+   },
+   "key": "steam.501470",
+   "later": null,
+   "location": "intern",
+   "name": "Hold the door!",
+   "platform": "windows",
+   "played": {
+    "at": null,
+    "average": null,
+    "build": null,
+    "frameLimit": null,
+    "limitState": null,
+    "logged": null,
+    "low": null,
+    "ok": false,
+    "onePercentLow": null,
+    "playedSeconds": null,
+    "seconds": null,
+    "way": null,
+    "why": "never"
+   },
+   "sizeBytes": 246636588,
+   "skipped": "vrOnly",
+   "start": {
+    "at": null,
+    "by": null,
+    "ok": false,
+    "way": null,
+    "why": "never"
+   },
+   "status": "von-hand",
+   "store": "steam",
+   "storeID": "501470"
   }
  ],
- "mac": "Apple M5 · macOS 27.0",
+ "mac": "Apple M5 Pro · macOS 27.3",
  "totals": {
   "gemessen": {
    "bytes": 0,
    "games": 0
   },
   "offen": {
-   "bytes": 255374152,
-   "games": 1
+   "bytes": 129467106273,
+   "games": 6
   },
   "start-geprueft": {
-   "bytes": 593521316267,
-   "games": 21
+   "bytes": 562382192013,
+   "games": 19
   },
   "von-hand": {
-   "bytes": 33640621009,
-   "games": 1
+   "bytes": 29797695917,
+   "games": 4
   }
  }
 }

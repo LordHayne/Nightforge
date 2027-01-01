@@ -1,6 +1,7 @@
 // What Nightforge's library may do in a game's own process while it plays (part of hide-steam-dock.dylib): the display
 // switched while the game runs, a look at how its picture reaches the screen, Wine's empty window picture out of the
-// way, D3DMetal's picture as macOS shows it Direct (game-window.m), and one screen only for a game in console mode (one-screen.c).
+// way, D3DMetal's picture as macOS shows it Direct (game-window.m), the waits a pause left asleep woken (after-pause.c), and
+// one screen only for a game in console mode (one-screen.c), and the screen's sharp picture kept (sharp-picture.c).
 #ifndef NIGHTFORGE_PLAY_PERMIT_H
 #define NIGHTFORGE_PLAY_PERMIT_H
 
@@ -11,11 +12,18 @@
 #define NIGHTFORGE_PLAY_FRAMES 8   // measuring: each frame's time on the screen and the shaders built meanwhile (frame-watch.m)
 #define NIGHTFORGE_PLAY_DIRECT 16  // a 10-bit picture of D3DMetal's in the order macOS shows Direct, blue first
 #define NIGHTFORGE_PLAY_MEMORY 32  // D3DMetal's word on the graphics memory put right (d3dmetal-memory.m)
+#define NIGHTFORGE_PLAY_RESUME 128  // the waits a pause left asleep, woken once the game runs on (after-pause.c)
+#define NIGHTFORGE_PLAY_SHARP 256  // a full screen of the game's own keeps the screen's sharp picture (sharp-picture.c)
+#define NIGHTFORGE_PLAY_RATE 512   // … but not before a faster one: the player wants every frame
 
 // What the permit file allows the program this process runs, 0 for nothing: no file (a game with an anti-cheat or a
 // cheat protection of its own never gets one), another game's folder, or a process Wine hasn't named yet. The file is
 // "<number>\n<Windows folder of the game>\n", read as d3dmetal-pace.h reads its own, once per process.
 int nightforge_play_allows(void);
+
+// The same, asked as the library loads: Wine hasn't named the process yet, and its loader still stands in front of the
+// program ("wine C:\\…\\game.exe"). Nothing is remembered of it. For what a process without a window needs too.
+int nightforge_play_allows_from_start(void);
 
 // The program this process runs as Wine names it ("C:\…\game.exe"), NULL before Wine has.
 const char *nightforge_play_program(void);

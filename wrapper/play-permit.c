@@ -13,12 +13,9 @@ const char *nightforge_play_program(void) {
     return program && strlen(program) > 3 && program[1] == ':' ? program : NULL;
 }
 
-int nightforge_play_allows(void) {
-    static _Atomic int known = -1;  // asked on the main thread and as D3DMetal loads
-    int before = known;
-    if (before >= 0) return before;
-    const char *program = nightforge_play_program(), *home = getenv("HOME");
-    if (!program) return 0;  // asked again once Wine has named it
+/// What the file allows `program`, 0 for nothing.
+static int permitted(const char *program) {
+    const char *home = getenv("HOME");
     int allows = 0;
     char path[1024], text[2048] = {0};
     if (home && snprintf(path, sizeof path, "%s/Library/Application Support/Nightforge/play-permit", home) < (int)sizeof path) {
@@ -29,7 +26,21 @@ int nightforge_play_allows(void) {
             allows = nightforge_pace_permitted("1", text, program);
         }
     }
-    if (allows < 0) allows = 0;
-    known = allows;
-    return allows;
+    return allows < 0 ? 0 : allows;
+}
+
+int nightforge_play_allows(void) {
+    static _Atomic int known = -1;  // asked on the main thread and as D3DMetal loads
+    int before = known;
+    if (before >= 0) return before;
+    const char *program = nightforge_play_program();
+    if (!program) return 0;  // asked again once Wine has named it
+    return known = permitted(program);
+}
+
+int nightforge_play_allows_from_start(void) {
+    char **argv = *_NSGetArgv();
+    const char *program = nightforge_play_program();
+    if (!program && argv && argv[0]) program = argv[1];
+    return program && strlen(program) > 3 && program[1] == ':' ? permitted(program) : 0;
 }

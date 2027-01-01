@@ -15,6 +15,10 @@ enum CloudSaves {
         case failed
         /// There is no save, here or in the cloud (Epic): nothing to say about one.
         case nothing
+        /// Changed here and in the cloud (GOG, Epic): both stay as they are.
+        case conflict
+        /// More files than saves take (GOG, Epic): Nightforge leaves them where they are.
+        case tooLarge
     }
 
     /// Whose word "Welcome back" waits for about a session's save: Steam's own record of it, the upload

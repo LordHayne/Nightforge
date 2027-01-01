@@ -221,7 +221,7 @@ final class GameTestRun {
         let helper = UnityDialog.enabled  // on unless switched off
         var startWindowSince: Date?
         var logLooked = Date()
-        model.sessionSummary = nil  // "Welcome back" for the game before, set once its curtain had gone
+        model.endAfterPlay()  // what the game before left to say, once its curtain had gone
         (hungLooks, hungAt) = ([], nil)
         let load = GameTest.Load.now
         model.launch(game)
@@ -367,6 +367,10 @@ final class GameTestRun {
         // A picture: it runs on a while, for its frame rates.
         var endedWhilePlaying = false
         var secondsToCrash: Double?
+        // For an end only Wine's log explains (PictureCrash): the last look that saw the game, and whether anyone was at the Mac.
+        var lastSeen = pictureAt
+        var hands = HandsWatch()
+        var quitByPlayer = false
         let installForCrash = game.installDir
         // Crash reports since the start: the time of the first one after the picture (the crash reporter's own process
         // would keep the game "running" for the whole play time).
@@ -391,9 +395,14 @@ final class GameTestRun {
                     break
                 }
                 // Without a process list nothing counts: a game isn't gone because ps doesn't say.
-                if let pids = await processes(of: game) { gone = pids.isEmpty ? gone + 1 : 0 }
+                if let pids = await processes(of: game) {
+                    gone = pids.isEmpty ? gone + 1 : 0
+                    if !pids.isEmpty { lastSeen = Date() }
+                    hands.look(idle: InputRouter.secondsSinceUse, gone: pids.isEmpty)
+                }
                 if gone >= 3 {
                     endedWhilePlaying = true
+                    quitByPlayer = LaunchHealth.quitByPlayer(game.gameID, since: started)  // before `quit` below may say so itself
                     break
                 }
                 // Another app took the front: the game back in front, as Switch to Game does.
@@ -423,9 +432,25 @@ final class GameTestRun {
         }
 
         let installDir = game.installDir
-        let (log, programs, unrealCrash) = await Engine.offMain {
-            (GameLog.text(since: mark), Set(Engine.executables(in: installDir)),
-             !GameLog.unrealCrashes(in: installDir, since: started).isEmpty)
+        let (log, programs, unrealCrash, wineTells) = await Engine.offMain {
+            let log = GameLog.text(since: mark), programs = Set(Engine.executables(in: installDir))
+            // Of the way that came to the picture: one before it may have crashed.
+            let itsWay = GameTest.starts(of: game.name, in: log).last?.log ?? log
+            return (log, programs, !GameLog.unrealCrashes(in: installDir, since: started).isEmpty,
+                    PictureCrash.isTold(in: itsWay, programs: programs))
+        }
+        if endedWhilePlaying, let pictureAt {
+            let stood = GameTest.tenths(from: pictureAt, to: lastSeen ?? pictureAt)
+            let shownAt = LaunchHealth.pictureDate(game.gameID, since: started) ?? pictureAt
+            let ownLauncher = await model.insight(of: game)?.analysis.launcher != nil
+            seen.crashedOnPicture = PictureCrash.counts(told: wineTells, pictureFor: stood,
+                                                        quitThroughNightforge: quitByPlayer,
+                                                        atOwnQuestion: LaunchHealth.endedAtOwnQuestion(game.gameID, since: started),
+                                                        atControls: hands.atControls(since: shownAt), calledOff: false, throughStarter: ownLauncher)
+            if seen.crashedOnPicture {
+                secondsToCrash = secondsToCrash ?? stood
+                GameLog.note("Game test: \(game.name) crashed \(stood) s after its picture, by Wine's word in the log")
+            }
         }
         seen.crashSigns = GameLog.crashed(in: log) || unrealCrash
         seen.hung = GameTest.hung(game.name, in: log)
@@ -679,8 +704,8 @@ final class GameTestRun {
         }
         if model.launchingID != nil { model.callOffLaunch() }
         if GameOverlay.isOpen { GameOverlay.close() }
-        try? await Task.sleep(for: .seconds(2))  // "Welcome back" comes once the curtain is gone
-        model.sessionSummary = nil
+        try? await Task.sleep(for: .seconds(2))  // what it leaves to say comes once the curtain is gone
+        model.endAfterPlay()
         if model.failedLaunch?.game.id == game.id { model.failedLaunch = nil }
         model.errorMessage = nil
     }

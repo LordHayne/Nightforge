@@ -114,6 +114,12 @@ enum TVPicture {
     /// Console mode was off and on again within the moment a change takes: looked at once more after it.
     private static var again = false
     private static var looked = false
+    /// Nightforge's picture stood on the TV as the game began. Until the look after its end is done (`gameEnded`).
+    private static var stoodAtStart = false
+    /// Which game's begin or end was the last one: an end's second look is over once another game has begun.
+    private static var round = 0
+    /// The last game is over and was looked after, but some of its processes may still be ending (`restEnded`).
+    private static var restMayEnd = false
 
     /// The picture stands: the opening may play. Not before the first look at the start (GameDisplay.follow), when the
     /// window is where it will be.
@@ -224,6 +230,55 @@ enum TVPicture {
         follow(consoleMode: ConsoleMode.isOn(defaults), tv: tv, defaults: defaults)
     }
 
+    /// A game begins: whether the picture is Nightforge's. One the player chose over it by then stays after the game, too.
+    /// With a game before it that nobody has looked after yet ("Restart Game", another way after a start that failed, a start
+    /// right after an end) the picture may be what that one left: then it's as it stood for that one.
+    static func gameBegins() {
+        stoodAtStart = stoodAtStart || held.map(isOurs) ?? false
+        restMayEnd = false
+        round += 1
+    }
+
+    /// The game has ended. One with a full screen of its own can leave the TV on the player's own settings (Dishonored 2 on
+    /// 1.1.2027: 4K before it, 1080p from then on, and Nightforge never looked again). macOS puts them back as the game's last
+    /// process goes, which can be a moment later: so once now and once after `settles`.
+    static func gameEnded() { lookAfter(rest: false) }
+
+    private static func lookAfter(rest: Bool) {
+        guard stoodAtStart else { return }
+        round += 1
+        let mine = round
+        Task {
+            if !bringBack() {
+                await screens.wait(settles)
+                guard mine == round else { return }
+                _ = bringBack()
+            }
+            // Under a game that plays nothing is set: its own end looks after it.
+            guard mine == round, !screens.gameRuns() else { return }
+            (stoodAtStart, restMayEnd) = (false, !rest)  // the rest ends once
+        }
+    }
+
+    /// The last processes of a game have gone, Nightforge being back since its window went (GameStage.endsInBackground): that's
+    /// when macOS puts the player's own settings back.
+    static func restEnded() {
+        if restMayEnd { stoodAtStart = true }
+        restMayEnd = false
+        lookAfter(rest: true)
+    }
+
+    /// Nightforge's picture again where the TV shows the one from before it. Another one is the player's choice meanwhile.
+    private static func bringBack() -> Bool {
+        guard let held, !changing, !screens.gameRuns(), screens.online(held.display),
+              let now = screens.current(held.display), !now.mode.same(as: held.mode), now.mode.same(as: held.before.mode),
+              let wanted = screens.all(held.display).first(where: { $0.mode.same(as: held.mode) })
+        else { return false }
+        let worked = screens.set(held.display, wanted)
+        GameLog.note("TV picture: \(held.mode.name) again, the game had left \(now.mode.name)\(worked ? "" : " – macOS didn't change it")")
+        return worked
+    }
+
     /// The TV went with Nightforge's picture on it.
     private static func lost(_ held: Held) {
         self.held = nil
@@ -267,7 +322,7 @@ enum TVPicture {
         gone = nil
         goneAt = -.infinity
         (resting, drops, refusals) = ([:], [:], [:])
-        (changing, again, looked) = (false, false, false)
+        (changing, again, looked, stoodAtStart, restMayEnd) = (false, false, false, false, false)
     }
 
     private static func isOurs(_ held: Held) -> Bool { screens.current(held.display)?.mode.same(as: held.mode) ?? false }

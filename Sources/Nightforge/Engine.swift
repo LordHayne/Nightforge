@@ -630,7 +630,7 @@ enum Engine {
         let drive = prefix.appendingPathComponent("drive_c", isDirectory: true).standardizedFileURL.path + "/"
         let path = url.standardizedFileURL.path
         if path.hasPrefix(drive) {
-            return "C:\\" + path.dropFirst(drive.count).replacingOccurrences(of: "/", with: "\\")
+            return "C:\\" + String(path.dropFirst(drive.count)).precomposedStringWithCanonicalMapping.replacingOccurrences(of: "/", with: "\\")
         }
         return Legendary.windowsPath(path)
     }
@@ -1352,7 +1352,7 @@ enum Engine {
                                   restart: Bool, gameAtQuit: Bool, macGames: [String]) -> [String] {
         [script, wine ?? "", prefix, macLibrary, macSteam ? "1" : "0", app, String(quitting), msync ? "1" : "0",
          String(Int(lastGame?.timeIntervalSince1970 ?? 0)), sandbox?.helper ?? "", sandbox?.profile ?? "",
-         restart ? "1" : "0", gameAtQuit ? "1" : "0", macGames.joined(separator: "\n")]
+         restart ? "1" : "0", gameAtQuit ? "1" : "0", macGames.flatMap(ProcessList.spellings).joined(separator: "\n")]
     }
 
     /// The script scheduleSteamShutdown runs: $1 wine, $2 prefix, $3 Steam for Mac's steamapps,
@@ -1436,7 +1436,8 @@ enum Engine {
         PS_OUT=""
         read_processes() {
           # Blank is no answer either: a list of nothing but spaces holds no process (a real one always lists this script).
-          if PS_OUT="$(ps "$@" 2>/dev/null)" && [ -n "$(printf '%s' "$PS_OUT" | tr -d '[:space:]')" ]; then UNKNOWN_SINCE=""; return 0; fi
+          # LC_CTYPE: names as they are, not "M-CM-<" for "ü".
+          if PS_OUT="$(LC_ALL= LC_CTYPE=UTF-8 ps "$@" 2>/dev/null)" && [ -n "$(printf '%s' "$PS_OUT" | tr -d '[:space:]')" ]; then UNKNOWN_SINCE=""; return 0; fi
           [ -n "$UNKNOWN_SINCE" ] || UNKNOWN_SINCE="$(date +%s)"
           return 1
         }
@@ -1449,7 +1450,7 @@ enum Engine {
         # not the Nightforge that is quitting. The needle goes in by environment, so that no command
         # line of ours holds it.
         reopened() {
-          ps -axo pid=,command= | NEEDLE="$APP/Contents/MacOS/Nightforge" QUITTING="$QUITTING" awk '
+          LC_ALL= LC_CTYPE=UTF-8 ps -axo pid=,command= | NEEDLE="$APP/Contents/MacOS/Nightforge" QUITTING="$QUITTING" awk '
             BEGIN { needle = ENVIRON["NEEDLE"]; quitting = ENVIRON["QUITTING"]; found = 0 }
             { pid = $1; line = $0; sub(/^[ ]*[0-9]+[ ]+/, "", line) }
             pid == quitting { next }
@@ -1463,11 +1464,12 @@ enum Engine {
         # own processes – the program it runs lies in there (lsof's txt), as Engine.ownProcesses has it. Before, any
         # process on the Mac that named \steamapps\common\ counted: a test's stand-in kept this script waiting and
         # then opened Nightforge (23.11.2026, 12:08).
-        # Resolved as lsof prints paths (/private/var for /var); the data folder as given where it can't be.
-        SUPPORT="$(cd "$(dirname "$PREFIX")" 2>/dev/null && pwd -P || dirname "$PREFIX")"
+        # Resolved as lsof prints paths (/private/var for /var, and "ü" as the disk has it, which bash's own pwd leaves as
+        # given); the data folder as given where it can't be.
+        SUPPORT="$(cd "$(dirname "$PREFIX")" 2>/dev/null && /bin/pwd -P || dirname "$PREFIX")"
         own_pids() {  # of the pids given, those whose program lies in the data folder
           local pid
-          for pid in "$@"; do lsof -a -p "$pid" -d txt -Fn 2>/dev/null | grep -qF "n$SUPPORT/" && echo "$pid"; done
+          for pid in "$@"; do LC_ALL= LC_CTYPE=UTF-8 lsof -a -p "$pid" -d txt -Fn 2>/dev/null | grep -qF "n$SUPPORT/" && echo "$pid"; done
         }
         # What comes with a game and may outlive it: a built-in browser's helper, a crash reporter. No game
         # (GameProcesses.outlivesGame): one left behind kept this script waiting for hours, and Nightforge didn't come back.
@@ -2576,9 +2578,9 @@ enum Engine {
     }
 
     /// One program's AppDefaults as regedit takes them: its DLL overrides written afresh, none left from
-    /// before, and its Windows version ("-" takes one away).
+    /// before, and its Windows version ("-" takes one away). An umlaut in the name is one character, as Wine looks it up.
     static func appDefaults(_ exe: String, dllOverrides overrides: [String: String], windowsVersion: String?) -> String {
-        let app = "HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\\(exe)"
+        let app = "HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\\(exe.precomposedStringWithCanonicalMapping)"
         var section = "[-\(app)\\DllOverrides]"
         if !overrides.isEmpty {
             section += "\n[\(app)\\DllOverrides]\n" + overrides.sorted { $0.key < $1.key }
@@ -2774,6 +2776,13 @@ enum Engine {
         return found
     }
 
+    /// The .reg file for `body`. Wine's regedit reads REGEDIT4 in Windows' old letters, and the settings of "Überraschung.exe"
+    /// came to lie under "Ãœberraschung.exe" (31.12.2026): with letters beyond ASCII it's the newer kind, in UTF-16.
+    static func registryFile(_ body: String) -> Data {
+        guard !body.utf8.allSatisfy({ $0 < 0x80 }) else { return Data(("REGEDIT4\n\n" + body + "\n").utf8) }
+        return Data([0xFF, 0xFE]) + (("Windows Registry Editor Version 5.00\n\n" + body + "\n").data(using: .utf16LittleEndian) ?? Data())
+    }
+
     /// Imports registry settings into the prefix and waits only for regedit itself (not for the
     /// wineserver, which keeps running as long as Steam does). Detached like every Wine command: the
     /// first one of a session starts the wineserver and Wine's services, which Steam then joins.
@@ -2782,7 +2791,7 @@ enum Engine {
         let temp = prefix.appendingPathComponent("drive_c/windows/temp", isDirectory: true)
         try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
         let file = temp.appendingPathComponent("nightforge-\(UUID().uuidString).reg")
-        guard (try? ("REGEDIT4\n\n" + body + "\n").write(to: file, atomically: true, encoding: .utf8)) != nil else { return false }
+        guard (try? registryFile(body).write(to: file, options: .atomic)) != nil else { return false }
         defer { try? FileManager.default.removeItem(at: file) }
 
         // In the sandbox like every Wine start: the first of a session starts its wineserver.
@@ -2908,7 +2917,7 @@ enum Engine {
     /// prompt – the whole Wine session hangs. Games also have no business in those folders, so they
     /// get ordinary folders inside the prefix. Nothing in the Mac's folders is read here: even a
     /// look would make macOS ask the user for access to Documents on every new Mac.
-    static func detachUserFolders() {
+    static func detachUserFolders(in prefix: URL = Engine.prefix) {
         let fm = FileManager.default
         let users = prefix.appendingPathComponent("drive_c/users", isDirectory: true)
         for user in (try? fm.contentsOfDirectory(at: users, includingPropertiesForKeys: nil)) ?? [] {
@@ -2918,7 +2927,19 @@ enum Engine {
                 try? fm.removeItem(at: folder)
                 try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
             }
+            removeMacDesktopLink(user: user)
         }
+    }
+
+    /// winecx' shell32 puts a link to the Mac's Desktop on the Windows one: "My Mac Desktop", made with the prefix (in the
+    /// shared one since 21.11.2026). The folder it lies in is an ordinary one, so the loop above passes it by. Only the link
+    /// goes, and only in a Desktop that is a folder in the prefix: through a link, the same name would be a file of the Mac's.
+    private static func removeMacDesktopLink(user: URL) {
+        let fm = FileManager.default
+        func isLink(_ url: URL) -> Bool { (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil }
+        let desktop = user.appendingPathComponent("Desktop"), link = desktop.appendingPathComponent("My Mac Desktop")
+        guard !isLink(user), !isLink(desktop), isLink(link) else { return }
+        try? fm.removeItem(at: link)
     }
 
     /// Steam never limits its logs; under Wine its browser log alone can reach gigabytes.
@@ -3926,6 +3947,7 @@ enum Engine {
         if fresh {
             SteamGuideButton.turnOff(steamRoot: steamRoot)
             SteamProgram.apply(steamRoot: steamRoot)
+            SteamLibraries.spellOut(steamRoot: steamRoot)
             SteamResumes.applyBeforeStart(mac: false)  // "Continue Download"
             SteamUpdateWishes.applyBeforeStart(steamRoot: steamRoot, bottle: bottle)  // "Update" on a game's button
             SteamAutoUpdate.applyBeforeStart(steamRoot: steamRoot, bottle: bottle, steamRunning: false)  // with the switch on

@@ -94,7 +94,7 @@ struct SmallLogicTest {
         // Nothing on the curtain ever says something's wrong while a start only takes its time.
         for language in ["english", "german"] {
             UserDefaults.standard.set(language, forKey: AppLanguage.storageKey)
-            let words = all.flatMap { [$0.curtainTitle, $0.curtainSentence].compactMap { $0 } } + [LaunchPhase.firstTimeSentence]
+            let words = all.flatMap { [$0.curtainTitle, $0.curtainSentence].compactMap { $0 } } + [LaunchPhase.firstTimeSentence, LaunchPhase.macOSUpdateSentence]
                 + [CurtainEscape.Reason.storeQuiet, .updating, .updateStuck].flatMap { reason in
                     [CurtainEscape.tip(reason, pad: nil).text, CurtainEscape.tip(reason, pad: PadSymbols()).text] }
             for text in words {

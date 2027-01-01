@@ -36,6 +36,10 @@ struct StarterWaitTest {
         words()
         windows()
         processes()
+        rockstar()
+        eaApp()
+        hold()
+        untouched()
         wayOut()
         review()
         print(failures == 0 ? "✓ all checks passed" : "\(failures) checks failed")
@@ -336,6 +340,179 @@ struct StarterWaitTest {
               "only the launcher left: the game doesn't run")
         let targets = GameProcesses.targets(windows: marker, mac: nil, in: table, me: 99)
         check(targets == [12, 16], "what ends with the game: its processes, not the launcher it started: \(targets)")
+    }
+
+    // MARK: Rockstar's launcher and the EA app (docs/ENTWURF-ROCKSTAR-EA.md)
+
+    static let rgl = "Rockstar Games Launcher"
+    static let rdr2 = #"\steamapps\common\Red Dead Redemption 2\"#
+    static let rdr2Folder = #"Z:\Games\steamapps\common\Red Dead Redemption 2"#
+    static let rdr2Folders = [rdr2.lowercased(): "rdr2"]
+
+    /// An invented list of Red Dead Redemption 2's start: Steam's redirector in the game's folder, the launcher with that
+    /// folder in its arguments, its service and its Chromium window.
+    static func rockstarTable(game: Bool = false, launcher: Bool = true) -> [GameProcesses.Entry] {
+        let cwd = "/Volumes/Games/steamapps/common/Red Dead Redemption 2"
+        var table = [
+            GameProcesses.Entry(pid: 30, parent: 1, command: #"C:\Program Files (x86)\Steam\steam.exe -silent"#),
+            GameProcesses.Entry(pid: 31, parent: 1, command: rdr2Folder + #"\PlayRDR2.exe"#, cwd: cwd),
+        ]
+        if launcher {
+            table += [
+                GameProcesses.Entry(pid: 32, parent: 1, command: #"C:\Program Files\Rockstar Games\Launcher\Launcher.exe -skipPatcherCheck -steamAppId=1174180 -steamLocation ""#
+                                    + rdr2Folder + #"\""#, cwd: cwd),
+                GameProcesses.Entry(pid: 33, parent: 1, command: #"C:\Program Files\Rockstar Games\Launcher\RockstarService.exe"#),
+                GameProcesses.Entry(pid: 34, parent: 1, command: #"C:\Program Files\Rockstar Games\Social Club\SocialClubHelper.exe --type=renderer"#),
+            ]
+        }
+        if game { table.append(GameProcesses.Entry(pid: 35, parent: 1, command: rdr2Folder + #"\RDR2.exe -fromRGL -useSteam"#, cwd: cwd)) }
+        return table
+    }
+
+    static func rockstar() {
+        let waiting = rockstarTable(), playing = rockstarTable(game: true)
+        // The start: only RDR2.exe is the game.
+        check(GameProcesses.startPresence(of: "rdr2", folders: rdr2Folders, in: .fresh(waiting)) == .gone,
+              "the redirector and the launcher alone: the game isn't there, the start waits for it")
+        check(GameProcesses.startPresence(of: "rdr2", folders: rdr2Folders, in: .old(waiting)) == .unknown, "an old list says nothing of it")
+        check(GameProcesses.startPresence(of: "rdr2", folders: rdr2Folders, in: .unavailable) == .unknown, "nor does none")
+        check(GameProcesses.startPresence(of: "rdr2", folders: rdr2Folders, in: .fresh(playing)) == .running(35), "the game by its own process")
+        let look = GameProcesses.startLook(marker: rdr2, folder: nil, front: 32, in: .fresh(waiting))
+        check(look?.pids.isEmpty == true && look?.setup.isEmpty == true, "no window of theirs is the game's picture: \(String(describing: look?.pids))")
+        check(look?.starters == [31: rgl, 32: rgl, 33: rgl, 34: rgl], "they're the launcher's: \(String(describing: look?.starters))")
+        check(look?.companion == true && GameProcesses.startLook(marker: rdr2, folder: nil, front: 31, in: .fresh(waiting))?.companion == true,
+              "one of them in front is still the game's side, not another app")
+        check(GameProcesses.startLook(marker: rdr2, folder: nil, front: 35, in: .fresh(playing))?.pids == [35], "the game's picture is its own")
+        check(Starters.processes(in: waiting, marker: rdr2) == look?.starters, "the same from the list as it is")
+        // What ends a game, and what says whether one may still run, is as before: Steam counts the redirector as the game.
+        check(GameProcesses.running(rdr2Folders, in: waiting) == ["rdr2": 31], "it may still run while its redirector waits")
+        check(GameProcesses.presence(of: "rdr2", folders: rdr2Folders, in: .fresh(waiting)).mayBeRunning, "… so nothing starts it a second time")
+        check(GameProcesses.targets(windows: rdr2, mac: nil, in: playing, me: 99).contains(31), "Quit Game ends the redirector too")
+
+        // The whole start, a look a second: signing in, then the game.
+        var wait = StarterWait(play: play, known: rgl)
+        func step(_ table: [GameProcesses.Entry], window: pid_t? = nil, _ second: Double) -> StarterWait.Step {
+            let table = Starters.apart(table, folders: [rdr2])
+            let starters = Starters.processes(in: table, marker: rdr2).sorted { $0.key < $1.key }
+                .map { seen($0.key, $0.value, started: 5, window: $0.key == window ? 900 : nil) }
+            return wait.look(.init(gameRuns: GameProcesses.running(rdr2Folders, in: table)["rdr2"] != nil, starters: starters), now: at(second))
+        }
+        check(step(rockstarTable(launcher: false), 15) == .opens(rgl), "the redirector alone: the launcher has the start")
+        check(step(waiting, 20) == .opens(rgl), "the launcher opens")
+        check(step(waiting, window: 32, 30) == .asks(rgl, window: 900, owner: 32), "its sign-in: the curtain makes way")
+        check(step(waiting, window: 32, 600) == .asks(rgl, window: 900, owner: 32), "ten minutes at it: still theirs")
+        check(step(waiting, 610) == .opens(rgl), "signed in")
+        check(step(playing, 640) == .gameBack, "the game runs: judged from here")
+
+        // The redirector left waiting for a launcher that never comes: an end, no wait for good.
+        wait = StarterWait(play: play, known: rgl)
+        _ = step(rockstarTable(launcher: false), 15)
+        check(step(rockstarTable(launcher: false), 15 + StarterWait.quietLimit) == .over(.tooLong(rgl)), "nothing in three minutes: a word to the player")
+
+        // Its installers, which Steam's install script runs from the game's folder: a big window is no picture of the game's.
+        let installing = [
+            GameProcesses.Entry(pid: 40, parent: 1, command: rdr2Folder + #"\Redistributables\Rockstar-Games-Launcher.exe /s /t"#),
+            GameProcesses.Entry(pid: 41, parent: 1, command: rdr2Folder + #"\Redistributables\Social-Club-Setup.exe /silent"#),
+        ]
+        let setup = GameProcesses.startLook(marker: rdr2, folder: nil, front: nil, in: .fresh(installing))
+        check(setup?.pids.isEmpty == true && setup?.starters == [40: rgl, 41: rgl], "its installers are the launcher's: \(String(describing: setup))")
+
+        // Another game's start beside a launcher left open from this one.
+        let other = #"\steamapps\common\Other Game\"#
+        check(Starters.apart(playing, folders: [other]) == playing, "another game's start reads the list as it is")
+        check(Starters.apart(playing, folders: ["/games/other/"]) == playing && Starters.apart(playing, folders: []) == playing, "so does a Mac game's")
+    }
+
+    static func eaApp() {
+        let marker = #"\steamapps\common\Some EA Game\"#
+        let folder = #"Z:\Games\steamapps\common\Some EA Game"#
+        let table = [
+            GameProcesses.Entry(pid: 50, parent: 1, command: #"C:\Program Files\Electronic Arts\EA Desktop\EA Desktop\EADesktop.exe"#),
+            GameProcesses.Entry(pid: 51, parent: 1, command: #"C:\Program Files\Electronic Arts\EA Desktop\EA Desktop\EABackgroundService.exe"#),
+            GameProcesses.Entry(pid: 52, parent: 1, command: #"C:\Program Files\Electronic Arts\EA Desktop\EA Desktop\EALauncher.exe -dir ""# + folder + #"\""#),
+            GameProcesses.Entry(pid: 53, parent: 1, command: folder + #"\__Installer\EAappInstaller.exe"#),
+        ]
+        let ea = "EA app", folders = [marker.lowercased(): "ea"]
+        let look = GameProcesses.startLook(marker: marker, folder: nil, front: 50, in: .fresh(table))
+        check(look?.pids.isEmpty == true && look?.starters == [50: ea, 51: ea, 52: ea, 53: ea], "all the EA app's: \(String(describing: look))")
+        check(GameProcesses.startPresence(of: "ea", folders: folders, in: .fresh(table)) == .gone, "the game isn't there yet")
+        let game = GameProcesses.Entry(pid: 54, parent: 1, command: folder + #"\Game.exe"#)
+        check(GameProcesses.startPresence(of: "ea", folders: folders, in: .fresh(table + [game])) == .running(54), "then it is")
+        let service = GameProcesses.Entry(pid: 55, parent: 1, command: folder + #"\__Installer\vc\vcredist_x64.exe"#)
+        check(GameProcesses.startPresence(of: "ea", folders: folders, in: .fresh([service])) == .settingUp(55), "a redistributable beside it is Steam's setup, as before")
+        // A launcher started for this Play, by its address: no process of the game's before (StarterWait).
+        var wait = StarterWait(play: play, known: ea)
+        check(wait.look(.init(gameRuns: false, starters: [seen(50, ea, started: 4, window: 7)]), now: at(12)) == .asks(ea, window: 7, owner: 50), "its sign-in shows")
+        check(wait.look(.init(gameRuns: true, starters: [seen(50, ea, started: 4)]), now: at(60)) == .gameBack, "the game comes")
+    }
+
+    /// The curtain while no process of the game's is there.
+    static func hold() {
+        var hold = StarterHold(play: play, known: rgl)
+        check(hold.look([seen(31, rgl, started: 1)], now: at(2)) == .holds(rgl), "the redirector waits: the curtain stays")
+        check(hold.look([seen(31, rgl, started: 1), seen(32, rgl, started: 3, window: 9)], now: at(170)) == .holds(rgl), "a sign-in")
+        check(hold.look([seen(31, rgl, started: 1)], now: at(170 + StarterWait.quietLimit - 1)) == .holds(rgl), "its quiet time counts from the sign-in's end")
+        check(hold.look([seen(31, rgl, started: 1)], now: at(170 + StarterWait.quietLimit)) == .over, "nothing more: over")
+        hold = StarterHold(play: play, known: nil)
+        check(hold.look([seen(31, rgl, started: 1)], now: at(2)) == .holds(rgl), "files that name no launcher: by its start")
+        check(hold.look([], now: at(5)) == .holds(rgl) && hold.look([], now: at(2 + StarterWait.goneGrace)) == .over, "gone for good: over")
+
+        let ea = "EA app"
+        hold = StarterHold(play: play, known: ea)
+        check(hold.look([], now: at(1)) == .holds(ea), "Steam opened the EA app by its address: it's on its way")
+        check(hold.look([seen(50, ea, started: -4000)], now: at(3)) == .holds(ea), "one open from before takes it")
+        hold = StarterHold(play: play, known: ea)
+        _ = hold.look([], now: at(1))
+        check(hold.look([], now: at(1 + StarterWait.goneGrace)) == .over, "it never came: over")
+
+        // The files name it, but the game ran by itself and the launcher never came: as before.
+        hold = StarterHold(play: play, known: ea)
+        check(hold.look([], gameSeen: true, now: at(30)) == .none, "a game that ran without the EA app and ended: nothing held")
+        hold = StarterHold(play: play, known: ea)
+        check(hold.look([seen(50, ea, started: 25)], gameSeen: true, now: at(30)) == .holds(ea), "it handed over to the EA app: held")
+
+        // Every other launcher, and a game with none: as before.
+        hold = StarterHold(play: play, known: ubisoft)
+        check(hold.look([seen(10, started: 1, window: 3)], now: at(2)) == .none && hold.look([], now: at(3)) == .none, "Ubisoft Connect as before")
+        hold = StarterHold(play: play, known: nil)
+        check(hold.look([], now: at(1)) == .none, "no launcher, nothing held")
+        check(hold.look([seen(50, ea, started: -4000)], now: at(2)) == .none, "nor by one left open from another game")
+
+        // The start itself: an EA app open from before has it when the game never ran in this start.
+        let open = [seen(50, ea, started: -4000)]
+        var wait = StarterWait(play: play, known: ea, gameSeen: false)
+        check(wait.look(.init(gameRuns: false, starters: open), now: at(12)) == .opens(ea), "no failed start while it opens the game")
+        check(wait.look(.init(gameRuns: true, starters: open), now: at(50)) == .gameBack, "the game, judged from here")
+        wait = StarterWait(play: play, known: ea)
+        check(wait.look(.init(gameRuns: false, starters: open), now: at(12)) == .pending, "a game that ran and ended: judged as before")
+        wait = StarterWait(play: play, known: ea, gameFailed: true, gameSeen: false)
+        check(wait.look(.init(gameRuns: false, starters: open), now: at(12)) == .notStarter, "its own failure stays its own")
+        wait = StarterWait(play: play, known: ubisoft, gameSeen: false)
+        check(wait.look(.init(gameRuns: false, starters: [seen(10, started: -4000)]), now: at(12)) == .pending, "Ubisoft Connect as before")
+    }
+
+    /// The other launchers and every other game: what a start reads is the list as it is.
+    static func untouched() {
+        let marker = #"\steamapps\common\Stellaris\"#
+        let folder = #"Z:\Games\steamapps\common\Stellaris"#
+        let table = [
+            GameProcesses.Entry(pid: 60, parent: 1, command: #"C:\users\player\AppData\Local\Programs\Paradox Interactive\launcher\Paradox Launcher.exe --gameDir ""# + folder + #"\""#),
+            GameProcesses.Entry(pid: 61, parent: 1, command: folder + #"\dowser.exe"#),
+            GameProcesses.Entry(pid: 62, parent: 1, command: #"C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\upc.exe -game ""# + folder + #"\""#),
+            GameProcesses.Entry(pid: 63, parent: 1, command: folder + #"\Launcher.exe"#),
+            GameProcesses.Entry(pid: 64, parent: 1, command: folder + #"\redist\DXSETUP.exe"#),
+            GameProcesses.Entry(pid: 65, parent: 1, command: "/Applications/Steam.app/Contents/MacOS/steam_osx"),
+        ]
+        check(Starters.apart(table, folders: [marker]) == table, "nothing of theirs is set apart")
+        let folders = [marker.lowercased(): "game"]
+        check(GameProcesses.startPresence(of: "game", folders: folders, in: .fresh(table)) == GameProcesses.presence(of: "game", folders: folders, in: .fresh(table))
+              && GameProcesses.startLook(marker: marker, folder: nil, front: 60, in: .fresh(table)) == GameProcesses.curtainLook(marker: marker, folder: nil, front: 60, in: .fresh(table)),
+              "a start sees what it saw")
+        check(Starters.families.filter(\.standsApart).map(\.name) == ["EA app", rgl], "only the two launchers looked at")
+        check(Starters.families.allSatisfy { $0.inGameFolder.allSatisfy { $0 == $0.lowercased() && $0.hasSuffix(".exe") } && ($0.inGameFolder.isEmpty || $0.standsApart) },
+              "their names in a game's folder as they're compared, and only where they're set apart")
+        check(LogProcesses.withoutStarters(#"04f4:04f8:trace:loaddll:build_module Loaded L"Z:\\Games\\Red Dead Redemption 2\\RDR2.exe" at 0000000140000000: native"#).contains("RDR2.exe"),
+              "the game's own lines in the log stay")
     }
 
     // MARK: The way out on the curtain

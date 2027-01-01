@@ -19,6 +19,8 @@ final class PlayedTV {
     var attempts = 0
     var waited: [TimeInterval] = []
     var onLookAgain: (@MainActor () -> Void)?
+    /// What happens during a wait.
+    var onWait: (@MainActor () -> Void)?
     var signal: TVSignal?
     var playing = false
     var clock: TimeInterval = 10_000
@@ -51,7 +53,10 @@ final class PlayedTV {
             gameRuns: { self.playing },
             hdr: { _ in "" },
             uptime: { self.clock },
-            wait: { self.waited.append($0) },
+            wait: {
+                self.waited.append($0)
+                self.onWait?()
+            },
             lookAgain: {
                 self.lookedAgain += 1
                 self.onLookAgain?()
@@ -82,6 +87,7 @@ struct TVPictureTest {
         ModelWorld.begin()
         choosing()
         await theWay()
+        await afterAGame()
         await theQuestion()
         await screensOff()
         await theOpening()
@@ -343,6 +349,111 @@ struct TVPictureTest {
         TVPicture.follow(consoleMode: true, tv: (CGMainDisplayID(), "test"), defaults: defaults)
         check(TVPicture.stands && TVPicture.screens.current(CGMainDisplayID()) == nil, "a test program doesn't see the Mac's screens")
         (TVPicture.onAsk, TVPicture.onGone) = (nil, nil)
+    }
+
+    /// A game that took the TV for itself leaves the player's own settings: Nightforge's picture comes again, over nobody's choice.
+    @MainActor static func afterAGame() async {
+        let defaults = TestDefaults.suite("tv-picture-game")
+        defaults.set(true, forKey: ConsoleMode.onKey)
+        let plain720 = mode(1280, 1280, 60)
+        func begin() async -> PlayedTV {
+            TVPicture.newStart()
+            let tv = PlayedTV(hd, offers: [plain720, hd, uhd60])
+            TVPicture.screens = tv.screens
+            TVPicture.follow(consoleMode: true, tv: (7, "Game TV"), defaults: defaults)
+            await afterTheChange()
+            TVPicture.gameBegins()
+            tv.playing = true
+            return tv
+        }
+        func end(_ tv: PlayedTV) async {
+            tv.playing = false
+            TVPicture.gameEnded()
+            await afterTheChange()
+        }
+        var tv = await begin()
+        check(tv.now == uhd60 && tv.sets == [uhd60], "4K as the game begins")
+        tv.now = hd
+        await end(tv)
+        check(tv.now == uhd60 && tv.sets == [uhd60, uhd60], "the game left 1080p: 4K again (\(tv.now.name))")
+        TVPicture.back("console mode is off")
+        check(tv.now == hd, "and back to the player's own with console mode")
+
+        tv = await begin()
+        await end(tv)
+        check(tv.sets == [uhd60], "a game that left it alone: nothing is set")
+
+        tv = await begin()
+        tv.now = plain720
+        await end(tv)
+        check(tv.now == plain720 && tv.sets == [uhd60], "another picture than the one before: somebody's choice, it stays")
+
+        // macOS takes the picture back only as the last process goes.
+        tv = await begin()
+        let late = tv
+        late.onWait = { late.now = hd }
+        await end(late)
+        check(late.now == uhd60 && late.sets == [uhd60, uhd60], "a moment after the game: seen with the second look (\(late.now.name))")
+
+        tv = await begin()
+        await end(tv)
+        tv.now = hd
+        TVPicture.gameBegins()  // the player's own by the time the next game begins
+        tv.playing = true
+        await end(tv)
+        check(tv.now == hd && tv.sets == [uhd60], "chosen in System Settings before the game: it stays")
+
+        tv = await begin()
+        tv.now = hd
+        tv.there = false
+        await end(tv)
+        check(tv.sets == [uhd60], "the TV went with the game: nothing is set")
+
+        tv = await begin()
+        tv.now = hd
+        TVPicture.gameEnded()  // "Restart Game": the next one plays already
+        await afterTheChange()
+        check(tv.now == hd && tv.sets == [uhd60], "not under a game that runs")
+        TVPicture.gameBegins()
+        await end(tv)
+        check(tv.now == uhd60 && tv.sets == [uhd60, uhd60], "but after the one it was started again for (\(tv.now.name))")
+
+        tv = await begin()
+        tv.now = hd
+        TVPicture.gameBegins()  // "Restart Game", or another way after a start that failed: no end in between
+        await end(tv)
+        check(tv.now == uhd60 && tv.sets == [uhd60, uhd60], "what the first run left isn't the player's choice (\(tv.now.name))")
+
+        // The next game starts within the moment the end takes.
+        tv = await begin()
+        let next = tv
+        next.now = plain720
+        next.playing = false
+        next.onWait = {
+            next.onWait = nil
+            next.now = hd
+            TVPicture.gameBegins()
+            next.playing = true
+        }
+        TVPicture.gameEnded()
+        await afterTheChange()
+        check(next.now == hd && next.sets == [uhd60], "a start right after an end: nothing under it")
+        await end(next)
+        check(next.now == uhd60 && next.sets == [uhd60, uhd60], "… and after it 4K again (\(next.now.name))")
+
+        // Nightforge came back as the window went, the last process a minute later.
+        tv = await begin()
+        await end(tv)
+        tv.now = hd
+        TVPicture.restEnded()
+        await afterTheChange()
+        check(tv.now == uhd60 && tv.sets == [uhd60, uhd60], "the rest of a game ended in the background (\(tv.now.name))")
+        tv.now = hd
+        TVPicture.restEnded()
+        TVPicture.gameEnded()
+        await afterTheChange()
+        check(tv.now == hd && tv.sets == [uhd60, uhd60], "once per game: what comes later is the player's")
+        TVPicture.newStart()
     }
 
     /// The question the model asks: a quit that closes it is no answer.

@@ -104,6 +104,10 @@ enum StoreUpdate: Equatable {
         case offline
         /// Another download of the store's is running, which can't share.
         case busy
+        /// The game's own saves are being synced, and that took too long.
+        case saves
+        /// No room to copy the saves in the game's folder first, which it may write over.
+        case noRoom
     }
 }
 

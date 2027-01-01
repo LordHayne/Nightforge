@@ -94,8 +94,11 @@ class EvidenceTests(unittest.TestCase):
     def test_a_confirmation_nightforge_took_back_no_longer_runs(self):
         entries = [started("epic.Curry", "dxmt -dx11", "2026-11-09T23:50:55Z", known=True),
                    started("epic.Curry", "dxmt -dx11", "2026-11-10T00:41:45Z")]
-        gone = entry(liste.build([entries], []), "epic.Curry")
-        self.assertEqual((gone["level"], gone["confirmed"]), ("kein-bild", None))
+        # Nothing else on record: no entry any more, and no try without a picture either – the start has no end.
+        alone = liste.build([entries], [])
+        self.assertEqual(alone["entries"], [])
+        gone = alone["unsettled"][0]
+        self.assertEqual((gone["key"], gone["why"], gone["starts"]), ("epic.Curry", "noOutcome", 2))
         self.assertEqual(gone["withdrawn"], {"way": "dxmt -dx11", "at": "2026-11-10T00:41:45Z", "confirmedAt": "2026-11-09T23:50:55Z"})
         # With a picture in a game test it "starts"; once it worked again, it runs again.
         tests = [report("2026-11-10T00:57:00Z", [played("ABZU", "epic.Curry", way="dxmt -dx11")])]
@@ -123,7 +126,7 @@ class EvidenceTests(unittest.TestCase):
                                  event("steam.3240220", "gaveUp", "d3dmetal", "2026-11-09T20:50:41Z")]], [])
         self.assertEqual(entry(document, "steam.3240220")["level"], "kein-bild")
         table = liste.markdown(document)
-        self.assertIn("### Versucht, bisher ohne Bild (1)", table)
+        self.assertIn("### Versucht, startet bisher nicht (1)", table)
         self.assertIn("1 Start aufgezeichnet, kein Bild bestätigt, aufgegeben", table)
         self.assertNotIn("### Läuft", table)
 
@@ -139,8 +142,8 @@ class EvidenceTests(unittest.TestCase):
         document = liste.build([[dict(started("steam.9", "dxmt", "2026-11-12T10:00:00Z"), mac=other),
                                  event("steam.9", "worked", "dxmt", "2026-11-12T10:03:00Z")],
                                 [started("steam.9", "dxmt", "2026-11-13T10:00:00Z")]], [])
-        by_mac = {e["mac"]: e["level"] for e in document["entries"]}
-        self.assertEqual(by_mac, {other: "laeuft", MAC: "kein-bild"})
+        self.assertEqual({e["mac"]: e["level"] for e in document["entries"]}, {other: "laeuft"})
+        self.assertEqual([(e["mac"], e["why"]) for e in document["unsettled"]], [(MAC, "noOutcome")])
         self.assertEqual(liste.markdown(document).count("\n## Apple"), 2)
 
     def test_lines_that_are_no_entries_are_left_out(self):
@@ -958,7 +961,7 @@ class ChecklistTests(unittest.TestCase):
             (base / "run").mkdir()
             (base / "run/report.json").write_text(json.dumps(self.measured_run("2026-11-15T20:00:00Z", [self.clean("Control", "epic.Calluna", way="d3dmetal")])))
             support, mac = stores(base)
-            liste.main(["--evidence", str(base / "evidence.jsonl"), "--names", str(base / "none.json"), "--stock", str(support), "--mac-steam", str(mac),
+            liste.main(["--no-keep", "--evidence", str(base / "evidence.jsonl"), "--names", str(base / "none.json"), "--stock", str(support), "--mac-steam", str(mac),
                         "--log", str(base / "missing.log"), "--log", str(base / "wine.log"), "--out", str(base / "out"), str(base / "run")])
             control = next(game for game in json.loads((base / "out/abhakliste.json").read_text())["games"] if game["name"] == "Control")
             # Twenty minutes at 60 frames a second, on D3DMetal, where no limit holds: a free number over fourteen minutes.
@@ -984,6 +987,228 @@ class ChecklistTests(unittest.TestCase):
         self.assertEqual(liste.WORKED_AGAIN, "counted as working on its proven way")  # StartEvidence.Reason.workedAgain, word for word
 
 
+class ResultTests(unittest.TestCase):
+    """What a start says about its game: a picture that stayed, a crash right after it, no picture – or nothing at all."""
+
+    # SOMA, 30.12.2026, as this Mac recorded it: in the picture after 10.4 s, gone at 19 s, Wine's crash line in the report.
+    LINE = "wine: Unhandled page fault on read access to 0000000000000008 at address 0000000140001000 (thread 1018), starting debugger..."
+
+    def soma(self, reason="ended shortly after its first picture", seconds=19, line=LINE, issues=("crashed",), **more):
+        evidence = [started("epic.Emu", "dxmt", "2026-12-30T05:48:42Z", name="SOMA"),
+                    event("epic.Emu", "ended", "dxmt", "2026-12-30T05:49:01Z", picture=True, seconds=seconds, reason=reason)]
+        run = played("SOMA", "epic.Emu", startedAt="2026-12-30T05:48:41Z", secondsToPicture=10.4, issues=list(issues),
+                     errors=[line] if line else [], **more)
+        return [evidence], [report("2026-12-30T05:48:00Z", [run], version=2)]
+
+    def test_an_engine_on_trial_says_nothing(self):
+        parts = ["winecx@4.7.3", "kosmickrisp@27.0.0-devel-0000-test"]
+        lines = [started("steam.1", "dxvk", "2026-12-30T06:00:00Z", parts=["winecx@4.7.3"]), event("steam.1", "failed", "dxvk", "2026-12-30T06:00:20Z"),
+                 started("steam.1", "dxvk", "2026-12-30T07:00:00Z", parts=parts), event("steam.1", "worked", "dxvk", "2026-12-30T07:03:00Z"),
+                 started("steam.2", "dxmt", "2026-12-30T07:01:00Z", parts=["winecx@4.7.3"]),
+                 started("steam.1", "dxvk", "2026-12-30T08:00:00Z", parts=["winecx@4.7.3"]), event("steam.1", "failed", "dxvk", "2026-12-30T08:00:20Z")]
+        with tempfile.TemporaryDirectory() as folder:
+            base = pathlib.Path(folder)
+            (base / "e.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+            for name, engine in (("a", parts), ("b", ["winecx@4.7.3"])):
+                (base / f"{name}.json").write_text(json.dumps(report(f"2026-12-30T0{7 if name == 'a' else 8}:00:00Z", [played("One", "steam.1")], engine=engine)))
+            evidence, reports = liste.read_evidence(base / "e.jsonl"), liste.read_reports([base])
+        self.assertEqual([line["at"][11:16] for line in evidence], ["06:00", "06:00", "07:01", "08:00", "08:00"])
+        self.assertEqual([one["started"][11:13] for one in reports], ["08"])
+
+    def test_a_crash_seconds_after_the_picture_is_no_start(self):
+        document = liste.build(*self.soma())
+        soma = entry(document, "epic.Emu")
+        self.assertEqual((soma["level"], soma["way"], soma["seen"], soma["measured"]), ("kein-bild", "dxmt", None, None))
+        self.assertEqual((soma["crashedAfterPicture"], soma["notes"]), ({"count": 1, "seconds": 10}, ["crashedAfterPicture"]))
+        self.assertEqual((soma["gameTest"]["runs"], soma["gameTest"]["pictures"]), (1, 0))
+        row = next(line for line in liste.markdown(document).splitlines() if line.startswith("| SOMA"))
+        self.assertIn("| Spieletest 30.12.2026: stürzte binnen 10 s nach dem ersten Bild ab; 1 Start aufgezeichnet |", row)
+        self.assertNotIn("0000000140001000", json.dumps(document))  # nothing of the line itself goes into the list
+        # The checklist says it too, for the run and for the start on record.
+        stock = [{"key": "epic.Emu", "platform": "windows", "name": "SOMA", "sizeBytes": 22_100_000_000, "location": "intern"}]
+        game = liste.checklist(stock, *self.soma())["games"][0]
+        self.assertEqual((game["status"], game["start"]["ok"], game["start"]["why"]), ("offen", False, "crashAfterPicture"))
+
+    def test_an_end_after_the_picture_without_a_crash_stays_a_picture(self):
+        for what, inputs in {"no line of Wine's": self.soma(line=None), "another line": self.soma(line="err:module:import_dll Library X.dll not found"),
+                             "the player quit": self.soma(reason="quit by the player"), "nothing ended by itself": self.soma(issues=()),
+                             "31 s after its picture": self.soma(seconds=41)}.items():
+            self.assertEqual(entry(liste.build(*inputs), "epic.Emu")["level"], "startet", what)
+        self.assertEqual(entry(liste.build(*self.soma(seconds=39)), "epic.Emu")["level"], "kein-bild")
+        # Without the start on record nobody knows when it ended.
+        self.assertEqual(entry(liste.build([], self.soma()[1]), "epic.Emu")["level"], "startet")
+
+    def test_the_reports_own_time_of_the_crash_counts(self):
+        def level(crash, outcome="picture"):
+            run = played("REANIMAL", "steam.2129530", outcome=outcome, way="d3dmetal", secondsToPicture=18.0, issues=["crashed"], secondsToCrash=crash)
+            return entry(liste.build([], [report("2026-12-22T10:00:00Z", [run], version=2)]), "steam.2129530")
+        self.assertEqual((level(7.6)["level"], level(7.6)["crashedAfterPicture"]), ("kein-bild", {"count": 1, "seconds": 8}))
+        self.assertEqual((level(30)["level"], level(30.5)["level"]), ("kein-bild", "startet"))
+        now = level(0, "crash")  # as the game test says it since 30.12.2026
+        self.assertEqual((now["level"], now["gameTest"]["lastOutcome"]), ("kein-bild", "crashAfterPicture"))
+        self.assertIn("stürzte gleich nach dem ersten Bild ab", liste.tried_text(now))
+        plain = entry(liste.build([], [report("2026-12-22T10:00:00Z", [played("REANIMAL", "steam.2129530", outcome="crash", issues=[])])]), "steam.2129530")
+        self.assertEqual((plain["gameTest"]["lastOutcome"], plain["crashedAfterPicture"]), ("crash", None))
+        self.assertIn("abgestürzt ohne Bild", liste.tried_text(plain))
+        # A picture that stayed stays one; the crash is said beside it and lowers the share.
+        runs = [report("2026-12-21T10:00:00Z", [played("REANIMAL", "steam.2129530", way="dxmt")]),
+                report("2026-12-22T10:00:00Z", [played("REANIMAL", "steam.2129530", way="d3dmetal", issues=["crashed"], secondsToCrash=7.6)])]
+        both = entry(liste.build([], runs), "steam.2129530")
+        self.assertEqual((both["level"], both["way"], both["gameTest"]["runs"], both["gameTest"]["pictures"]), ("startet", "dxmt", 2, 1))
+        self.assertEqual(both["noPictureSince"]["count"], 1)
+        self.assertIn("einmal gleich nach dem ersten Bild abgestürzt", liste.markdown(liste.build([], runs)))
+
+    def test_the_evidences_own_word_of_a_crash_counts(self):
+        for reason in liste.CRASH_ENDS:
+            document = liste.build([[started("steam.7", "dxmt", "2026-12-30T10:00:00Z"),
+                                     event("steam.7", "ended", "dxmt", "2026-12-30T10:00:20Z", picture=True, seconds=20, reason=reason)]], [])
+            self.assertEqual((entry(document, "steam.7")["level"], entry(document, "steam.7")["crashedAfterPicture"]),
+                             ("kein-bild", {"count": 1, "seconds": None}), reason)
+            self.assertIn("stürzte gleich nach dem ersten Bild ab", liste.markdown(document))
+        self.assertEqual(liste.launch_verdict({"starts": 1, "failed": 0, "gaveUp": False, "worked": False, "known": True, "crashed": True,
+                                               "ended": {"picture": True, "seconds": 20}}), ("crashAfterPicture", True))
+
+    def test_the_words_are_the_apps(self):
+        """The reasons are read by their words: they have to stand in the app's source as they stand here."""
+        source = "".join((ROOT / "Sources/Nightforge" / name).read_text(encoding="utf-8")
+                         for name in ("StartEvidence.swift", "LibraryModel.swift", "StarterWait.swift", "GameLog.swift", "PictureCrash.swift"))
+        for words in liste.CRASH_ENDS + liste.SOON_ENDS + liste.NO_PICTURE_ENDS + liste.LAUNCHER_ENDS + liste.CALLED_OFF + (liste.QUIT, liste.CRASH_LINE):
+            self.assertIn(f'"{words}"', source, words)
+        self.assertIn(f"soon: TimeInterval = {liste.CRASH_SOON}\n", source)
+
+    def test_a_start_nobody_answered_is_no_try_without_a_picture(self):
+        batman = "steam.35140"
+        # 24.12.2026: the game's own window stood there with a question, the test ended it.
+        evidence = [started(batman, "wined3d", "2026-12-24T10:14:02Z", name="Batman"),
+                    event(batman, "ended", "wined3d", "2026-12-24T10:20:00Z", picture=False, seconds=358, reason="quit by the player")]
+        run = report("2026-12-24T10:14:00Z", [played("Batman", batman, outcome="dialog", way="wined3d")], version=2)
+        skipped = report("2026-12-30T03:00:00Z", [played("Batman", batman, outcome="skipped", way=None, skip="versionSwitch", ways=[])], version=2)
+        document = liste.build([evidence], [run, skipped])
+        self.assertEqual(document["entries"], [])
+        self.assertEqual({name: document["unsettled"][0][name] for name in ("key", "why", "starts", "last")},
+                         {"key": batman, "why": "ownWindow", "starts": 1, "last": "2026-12-24T10:14:00Z"})
+        table = liste.markdown(document)
+        self.assertIn("### Ohne Ergebnis (1)", table)
+        self.assertIn("| Batman | Steam | Windows | 1 | 24.12.2026: wartete auf einen Klick in einem Fenster vor dem Spiel |", table)
+        self.assertNotIn("startet bisher nicht", table)
+        # Only skipped, for whatever reason: never started, nowhere on the list.
+        self.assertEqual((liste.build([], [skipped])["entries"], liste.build([], [skipped])["unsettled"]), ([], []))
+        # On the checklist it needed the player, and a clean start before it isn't followed by one that went wrong.
+        stock = [{"key": batman, "platform": "windows", "name": "Batman", "sizeBytes": 1, "location": "intern"}]
+        game = liste.checklist(stock, [evidence], [run])["games"][0]
+        self.assertEqual((game["start"]["ok"], game["later"]), (False, None))
+        clean = report("2026-12-23T10:00:00Z", [played("Batman", batman, way="wined3d")], version=2, playSeconds=200)
+        self.assertIsNone(liste.checklist(stock, [evidence], [clean, run])["games"][0]["later"])
+
+    def test_each_end_the_player_or_a_launcher_brought_about_has_no_result(self):
+        def told(reason, picture=False, run=None):
+            evidence = [started("steam.9", "dxmt", "2026-12-21T10:00:05Z"),
+                        event("steam.9", "ended", "dxmt", "2026-12-21T10:02:00Z", picture=picture, seconds=115, reason=reason)]
+            document = liste.build([evidence], [report("2026-12-21T10:00:00Z", [played("Nine", "steam.9", outcome=run)], version=2)] if run else [])
+            return document["entries"][0]["level"] if document["entries"] else document["unsettled"][0]["why"]
+        self.assertEqual(told("quit by the player"), "quit")
+        self.assertEqual(told("called off before the game started"), "calledOff")
+        self.assertEqual(told("Nightforge ended before the start's end was on record", None), "noOutcome")
+        self.assertEqual(told("closed at a question of its own"), "noOutcome")
+        self.assertEqual(told("its launcher ended without starting it"), "launcher")
+        self.assertEqual(told("its launcher ended without starting it", run="noWindow"), "launcher")  # Far Cry 3, 21.12.2026
+        self.assertEqual(told("called off before the game started", run="needsPlayer"), "asked")
+        for reason in liste.NO_PICTURE_ENDS:
+            self.assertEqual(told(reason), "kein-bild", reason)
+        # The game test ends a game that hangs, and the record calls that the player's end: the run's word counts.
+        self.assertEqual(told("quit by the player", run="hang"), "kein-bild")
+        self.assertEqual(told("quit by the player", run="crash"), "kein-bild")
+
+
+class KeptTests(unittest.TestCase):
+    """The list there was: another Mac's proofs stay with their chip and date, and a new Mac's come beside them."""
+    NEW = "Apple M5 Pro · macOS 27.3"
+
+    def old(self, *extra):
+        return liste.build([[started("epic.Calluna", "d3dmetal", "2026-11-09T21:56:35Z", known=True, name="Control"),
+                             started("steam.550", "wined3d", "2026-11-09T23:43:34Z", known=True, name="Left 4 Dead 2"),
+                             started("steam.5", "dxmt", "2026-11-09T20:00:00Z", name="Never"), event("steam.5", "failed", "dxmt", "2026-11-09T20:01:00Z")]],
+                           [report("2026-11-10T00:03:00Z", [played("Drawful 2", "steam.442070", way="mac", platform="mac")]), *extra])
+
+    def new(self, kept, evidence=(), games=()):
+        return liste.build([[dict(line, mac=self.NEW) if line["event"] == "started" else line for line in evidence]],
+                           [dict(report("2026-12-30T00:00:00Z", list(games), version=2, nightforge="0.4.0"), mac=self.NEW)] if games else [], kept=kept)
+
+    def test_proofs_this_mac_knows_nothing_of_stay_as_they_were(self):
+        old = self.old()
+        document = self.new(old, [started("steam.550", "wined3d", "2026-12-29T10:00:00Z", name="Left 4 Dead 2"),
+                                  event("steam.550", "worked", "wined3d", "2026-12-29T10:03:00Z")])
+        self.assertEqual({(e["name"], e["mac"], e["level"]) for e in document["entries"]},
+                         {("Control", MAC, "laeuft"), ("Left 4 Dead 2", MAC, "laeuft"), ("Drawful 2", MAC, "startet"), ("Never", MAC, "kein-bild"),
+                          ("Left 4 Dead 2", self.NEW, "laeuft")})
+        control = entry(document, "epic.Calluna")
+        self.assertEqual(control, dict(entry(old, "epic.Calluna"), kept="2026-11-10T00:03:00Z"))  # nothing of it changes but the mark
+        self.assertEqual((document["sources"]["keptEntries"], document["dataUntil"]), (4, "2026-12-29T10:03:00Z"))
+        self.assertEqual(document["currentBuilds"][MAC], old["currentBuilds"][MAC])
+        table = liste.markdown(document)
+        self.assertIn("Alle Einträge stammen aus der früheren Liste mit Daten bis zum 10.11.2026: ", table)
+        self.assertEqual(table.count("aus der früheren Liste mit Daten"), 1)  # not in the new Mac's section
+        self.assertIn(", 4 Einträge aus der früheren Liste.", table)
+
+    def test_a_worse_result_on_a_new_mac_takes_nothing_from_the_old_one(self):
+        document = self.new(self.old(), [started("epic.Calluna", "d3dmetal", "2026-12-29T10:00:00Z"),
+                                         event("epic.Calluna", "gaveUp", "d3dmetal", "2026-12-29T10:01:00Z")])
+        self.assertEqual({e["mac"]: e["level"] for e in document["entries"] if e["key"] == "epic.Calluna"}, {MAC: "laeuft", self.NEW: "kein-bild"})
+
+    def test_a_second_build_from_its_own_list_changes_nothing(self):
+        lines = [started("steam.550", "wined3d", "2026-12-29T10:00:00Z"), event("steam.550", "worked", "wined3d", "2026-12-29T10:03:00Z"),
+                 started("steam.8", "dxmt", "2026-12-29T11:00:00Z")]
+        games = [played("Fort", "steam.77", outcome="hang")]
+        first = self.new(self.old(), lines, games)
+        self.assertEqual(self.new(json.loads(json.dumps(first)), lines, games), first)
+        # Built once more on a third day, with the second Mac's records gone: both Macs' proofs stay, each with its own date.
+        third = liste.build([], [], kept=first)
+        self.assertEqual({(e["mac"], e["kept"]) for e in third["entries"]}, {(MAC, "2026-11-10T00:03:00Z"), (self.NEW, "2026-12-30T00:00:00Z")})
+        self.assertEqual([(one["key"], one["kept"]) for one in third["unsettled"]], [("steam.8", "2026-12-30T00:00:00Z")])
+
+    def test_records_still_at_hand_are_judged_anew(self):
+        """The old list said more than the rules allow today: where its record is still there, today's rule counts."""
+        lists, runs = ResultTests().soma()
+        said = liste.build(lists, runs)
+        wrong = json.loads(json.dumps(said))
+        wrong["entries"][0].update(level="startet", seen={"at": "2026-12-30T05:49:01Z", "by": "evidence"})
+        self.assertEqual(entry(liste.build(lists, runs, kept=wrong), "epic.Emu"), entry(said, "epic.Emu"))
+        # Its records gone here, the same Mac: the better proof stays, one as good comes in its place.
+        old, same = self.old(), lambda line: [line, event(line["game"], "gaveUp", line["way"], "2026-12-01T10:01:00Z")]
+        worse = liste.build([same(started("epic.Calluna", "dxmt", "2026-12-01T10:00:00Z"))], [], kept=old)
+        self.assertEqual((entry(worse, "epic.Calluna")["level"], entry(worse, "epic.Calluna")["way"]), ("laeuft", "d3dmetal"))
+        again = liste.build([[started("epic.Calluna", "dxmt", "2026-12-01T10:00:00Z", known=True)]], [], kept=old)
+        self.assertEqual((entry(again, "epic.Calluna")["way"], entry(again, "epic.Calluna")["kept"]), ("dxmt", None))
+
+    def test_an_old_try_that_ended_at_a_window_goes_to_the_starts_without_a_result(self):
+        old = self.old()
+        # As lists up to 30.12.2026 had it: GTA V Enhanced, whose last run waited at a window.
+        never = entry(old, "steam.5")
+        never.update(gameTest={"runs": 2, "pictures": 0, "last": "2026-11-09T21:00:00Z", "lastOutcome": "dialog", "lastWays": ["dxmt"]})
+        never["evidence"].update(failed=0)
+        document = self.new(old)
+        self.assertEqual([(one["key"], one["why"], one["starts"], one["kept"]) for one in document["unsettled"]],
+                         [("steam.5", "ownWindow", 2, "2026-11-10T00:03:00Z")])
+        never["evidence"].update(failed=1)  # a failure of its own is on record: it had its chance
+        self.assertEqual(entry(self.new(old), "steam.5")["level"], "kein-bild")
+
+    def test_a_list_it_cannot_read_stops_the_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            (base / "evidence.jsonl").write_text(json.dumps(started("steam.1", "dxmt", "2026-12-29T10:00:00Z", known=True)) + "\n")
+            common = ["--evidence", str(base / "evidence.jsonl"), "--names", str(base / "none.json"), "--no-stock", "--no-log", str(base / "none")]
+            for text in ("{broken", "[]", json.dumps({"formatVersion": 9, "entries": []}), json.dumps({"formatVersion": 1, "entries": [{"level": "gut"}]})):
+                (base / "old.json").write_text(text)
+                with self.assertRaises(SystemExit):
+                    liste.main(common + ["--keep", str(base / "old.json"), "--out", str(base / "out")])
+                self.assertFalse((base / "out").exists(), text)
+            (base / "old.json").write_text(json.dumps(self.old()))
+            liste.main(common + ["--keep", str(base / "old.json"), "--out", str(base / "out")])
+            self.assertEqual(json.loads((base / "out/laeuft.json").read_text())["sources"]["keptEntries"], 4)
+            liste.main(common + ["--keep", str(base / "missing.json"), "--out", str(base / "two")])  # none there yet: nothing to keep
+            self.assertEqual(json.loads((base / "two/laeuft.json").read_text())["sources"]["keptEntries"], 0)
+
+
 class OutputTests(unittest.TestCase):
     def inputs(self):
         evidence = [started("steam.35140", "wined3d", "2026-11-14T12:08:12Z"), event("steam.35140", "worked", "wined3d", "2026-11-14T12:11:13Z"),
@@ -1002,13 +1227,13 @@ class OutputTests(unittest.TestCase):
                 (base / f"run{index}").mkdir()
                 (base / f"run{index}/report.json").write_text(json.dumps(run))
             (base / "namen.json").write_text(json.dumps({"steam.35140": "Batman", "epic.Calluna": "not this"}))
-            common = ["--evidence", str(base / "evidence.jsonl"), "--names", str(base / "namen.json"), "--no-stock", "--no-log"]
+            common = ["--evidence", str(base / "evidence.jsonl"), "--names", str(base / "namen.json"), "--no-stock", "--no-log", "--no-keep"]
             liste.main(common + ["--out", str(base / "a"), str(base / "run0"), str(base / "run1")])
             liste.main(common + ["--out", str(base / "b"), str(base / "run1/report.json"), str(base / "run0/report.json")])
             for name in ("laeuft.json", "LAEUFT.md"):
                 self.assertEqual((base / "a" / name).read_bytes(), (base / "b" / name).read_bytes(), name)
             document = json.loads((base / "a/laeuft.json").read_text())
-            self.assertEqual((document["formatVersion"], document["sources"]), (1, {"evidenceEntries": 3, "gameTestRuns": 2, "playSessions": 0}))
+            self.assertEqual((document["formatVersion"], document["sources"]), (1, {"evidenceEntries": 3, "gameTestRuns": 2, "playSessions": 0, "keptEntries": 0}))
             self.assertEqual([e["name"] for e in document["entries"]], ["Batman", "Control", "Valheim"])  # by level, then name
             self.assertEqual(entry(document, "epic.Calluna")["nameFrom"], "report")  # the newest report's name, before the names file
             table = (base / "a/LAEUFT.md").read_text()

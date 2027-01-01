@@ -132,6 +132,13 @@ struct DriveFindsTest {
         write(manifest(12, "Up", dir: ".."), oddSteam.appendingPathComponent("appmanifest_12.acf"))
         check(DriveContents.read(drive: odd).windowsSteam.map(\.appID) == [550],
               "a manifest whose folder leads out of the library is no game: \(DriveContents.read(drive: odd).windowsSteam.map(\.name))")
+        // Installed with an update waiting is all there; an update that never began a download is not.
+        let waiting = root.appendingPathComponent("Volumes/Waiting", isDirectory: true)
+        for (appID, flags) in [(1, 4), (2, 6), (3, 1030), (4, 2), (5, 1026)] {
+            write(manifest(appID, "Game \(appID)", dir: "Game \(appID)", flags: flags),
+                  DriveLibrary.windowsSteam(on: waiting).appendingPathComponent("steamapps/appmanifest_\(appID).acf"))
+        }
+        check(DriveContents.read(drive: waiting).windowsSteam.filter(\.complete).map(\.appID) == [1, 2, 3], "a game with an update waiting is all there")
         // … and the scan of a Steam's libraries leaves it out too: no game whose folder lies outside.
         let macRoot = root.appendingPathComponent("MacSteam", isDirectory: true)
         write(manifest(892970, "Valheim", dir: "Valheim"), macRoot.appendingPathComponent("steamapps/appmanifest_892970.acf"))
@@ -187,6 +194,8 @@ struct DriveFindsTest {
         check(finds.windowsSteam.map(\.appID) == [550, 287700] && finds.macSteam.map(\.appID) == [892970],
               "a library not in the list comes back with all its games")
         check(!finds.waiting.contains { $0.provider == .steam }, "and nothing of Steam's waits")
+        check(DriveTakeover.back(finds.windowsSteam, platform: .windows).map(\.name) == ["Left 4 Dead 2"] && finds.count == 2,
+              "the download that stopped part-way isn't said to be back: \(finds.count)")
         // The list knows the library (any spelling of its path): Steam looks after it itself.
         known.windowsSteamLibraries?.append(URL(fileURLWithPath: DriveLibrary.windowsSteam(on: drive).path.uppercased() + "/steamapps/"))
         known.macSteamLibraries = [macSteamapps, DriveLibrary.macSteam(on: drive).appendingPathComponent("steamapps")]
@@ -236,7 +245,7 @@ struct DriveFindsTest {
         known.gog = KnownInstalls.GOG(owned: ["1816059595", "1207658924"], downloading: ["1207658924"])
         finds = DriveFinds.look(drive: drive, contents: contents, known: known)
         check(finds.gog.map(\.id) == ["1816059595"] && !finds.waiting.contains { $0.provider == .gog }, "a download in line keeps its folder")
-        check(finds.count == finds.windowsSteam.count + finds.macSteam.count + finds.epic.count + finds.gog.count && finds.count == 1,
+        check(finds.epic.count + finds.gog.count == 1 && finds.count == 1,
               "the count is what would come back now: \(finds.count)")
 
         check(snapshot(drive) == before, "reading and sorting changed nothing on the drive")

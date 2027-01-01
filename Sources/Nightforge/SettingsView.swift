@@ -682,7 +682,7 @@ private struct ControllerSettings: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
-            .padFocus("settings.overlayChord", cornerRadius: 10, activate: {})
+            .padFocus("settings.overlayChord", cornerRadius: 10, activate: nil)
             .rowHint("settings.overlayChord", L10n.t("Press both sticks and hold them for 2 seconds: continue, quit the game (also one that hangs) or go to Nightforge."))
             // The menu shows its screenshot row only with the permission, and that is given with a mouse or trackpad: here.
             HStack(spacing: 12) {
@@ -730,7 +730,7 @@ private struct ControllerSettings: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(row.name)
                     .accessibilityValue(row.meaning)
-                    .padFocus("settings.button.\(row.id)", cornerRadius: 10, activate: {})
+                    .padFocus("settings.button.\(row.id)", cornerRadius: 10, activate: nil)
                 }
             }
         }
@@ -1046,7 +1046,7 @@ private struct StorageSettings: View {
                             .foregroundStyle(Theme.muted)
                     }
                     .accessibilityElement(children: .combine)
-                    .padFocus("storage.disk", cornerRadius: 10, activate: {})
+                    .padFocus("storage.disk", cornerRadius: 10, activate: nil)
                     .rowHint("storage.disk", L10n.t("“Nightforge” is the game engine, the Windows environment and Steam itself – everything besides the games."))
                 } header: {
                     SectionTitle(disk.name)
@@ -1285,7 +1285,7 @@ private struct AboutSettings: View {
                 } icon: {
                     Image(systemName: "lock.fill")
                 }
-                .padFocus("settings.privacy", activate: {})
+                .padFocus("settings.privacy", activate: nil)
                 .rowHint("settings.privacy", L10n.t("No data goes to Nightforge. For covers, details and updates the app asks Steam, GOG, Epic and GitHub. A problem report only becomes public once you submit it."))
                 // Calm on purpose: nothing is wrong on this Mac, an online list just didn't count.
                 if !SignedLists.refused.isEmpty {

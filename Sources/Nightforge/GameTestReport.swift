@@ -35,7 +35,8 @@ extension GameTest {
         var secondsToProcess: Double?
         var secondsToPicture: Double?
         /// With a picture: seconds from it to a crash report the game left (`GameTest.crashAfterPicture`). Such a start
-        /// has issues "crashed", so its result isn't "good", and its check.start says "crashAfterPicture".
+        /// has issues "crashed", so its result isn't "good", and its check.start says "crashAfterPicture". With the outcome
+        /// `crash`: seconds from its picture to its end, a crash by Wine's word in the log (PictureCrash).
         var secondsToCrash: Double?
         var frames: Frames?
         /// With a picture, since format 2: the size it drew at, the limit it was held to, why no frames (GameTestMeasure).
@@ -319,7 +320,7 @@ extension GameTest {
         switch entry.outcome {
         case .picture: text = "Bild"
         case .noWindow: text = "kein Fenster, beendet"
-        case .crash: text = "abgestürzt ohne Bild"
+        case .crash: text = entry.secondsToCrash.map { "abgestürzt \(decimal($0)) s nach dem ersten Bild (laut wine.log)" } ?? "abgestürzt ohne Bild"
         case .hang: text = "hängt ohne Bild"
         case .unknown: text = "unbekannt: keine Prozessliste (ps antwortete nicht)"
         case .startWindow: text = "braucht einen Klick: Startfenster des Spiels (Unity, „Play!“)"
@@ -328,7 +329,9 @@ extension GameTest {
         case .needsPlayer: text = "abgebrochen: " + (entry.skip?.german ?? "brauchte den Spieler")
         case .skipped: text = "nicht gestartet: " + (entry.skip?.german ?? "–")
         }
-        if let crash = entry.secondsToCrash {
+        if entry.outcome == .crash {
+            // Said already.
+        } else if let crash = entry.secondsToCrash {
             text += ", \(decimal(crash)) s nach dem Bild abgestürzt (Absturzbericht)"
         } else if entry.issues.contains("crashed") { text += ", danach von selbst beendet" }
         if entry.issues.contains("lowFrameRate") { text += ", wenig FPS" }

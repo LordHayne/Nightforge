@@ -44,6 +44,10 @@ enum PlayerUpdateEnd: Equatable {
     case addOnFailed(String, String)
     /// The store is out of reach, nothing was fetched.
     case offline
+    /// No room to copy the saves first, nothing was fetched.
+    case noRoomForSaves
+    /// The game's saves were still on their way, nothing was fetched.
+    case savesBusy
     /// It stopped halfway, or there's no room (the store's reason): the next press carries on.
     case stopped(String)
     case steam(SteamUpdateWish.Failure)
@@ -51,6 +55,8 @@ enum PlayerUpdateEnd: Equatable {
     init(_ outcome: StoreUpdate) {
         switch outcome {
         case .updated: self = .updated
+        case .skipped(.noRoom): self = .noRoomForSaves
+        case .skipped(.saves): self = .savesBusy
         case .skipped: self = .offline
         case .failed(let reason): self = .stopped(reason)
         case .addOnFailed(let name, let reason): self = .addOnFailed(name, reason)
@@ -60,7 +66,7 @@ enum PlayerUpdateEnd: Equatable {
     var isThrough: Bool {
         switch self {
         case .updated, .addOnFailed: return true
-        case .offline, .stopped, .steam: return false
+        case .offline, .noRoomForSaves, .savesBusy, .stopped, .steam: return false
         }
     }
 
@@ -68,7 +74,7 @@ enum PlayerUpdateEnd: Equatable {
     /// "Update" alone: Epic's and GOG's games start as they are, Steam loads the update right before the start.
     var leavesItToTheStart: Bool {
         switch self {
-        case .offline: return true
+        case .offline, .noRoomForSaves, .savesBusy: return true
         case .steam(let why): return why != .noRoom
         case .updated, .addOnFailed, .stopped: return false
         }

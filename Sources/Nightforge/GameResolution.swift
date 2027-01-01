@@ -6,7 +6,8 @@ import Foundation
 /// a smaller window: a game first played on the MacBook comes up as a window on the TV. So before
 /// every start the remembered size becomes the screen's – as long as the game is set to full screen.
 /// A game the player put in a window keeps its window; a lower full-screen resolution, on the other
-/// hand, only ever gave a smaller window under Wine, so nothing is lost there.
+/// hand, only ever gave a smaller window under Wine, so nothing is lost there. A Unity game that has
+/// no screen of its own yet starts in full screen (`unityPlan`).
 ///
 /// Unity keeps its screen in the registry (HKCU\Software\<company>\<product>), Unreal in
 /// GameUserSettings.ini. The registry rather than Unity's -screen-width/-screen-height arguments:
@@ -52,8 +53,8 @@ enum GameResolution {
 
     /// Before a Windows game starts on Nightforge's engine. `retina`: Wine's Retina mode for it.
     /// Never while the game runs: Wine holds the registry then, and the game writes its own
-    /// settings back when it ends.
-    static func fit(_ game: Game, profile: GameProfile? = nil, retina: Bool, wine: URL,
+    /// settings back when it ends. `arguments`: the start's and the player's own for the game.
+    static func fit(_ game: Game, profile: GameProfile? = nil, arguments: [String] = [], retina: Bool, wine: URL,
                     places: SaveTransfer.Places = SaveTransfer.Places.ofGames()) {
         guard !leftAlone.contains(game.gameID.key) else {
             GameLog.note("Resolution of \(game.name) left alone (resolutionFitOff)")
@@ -72,11 +73,16 @@ enum GameResolution {
         // user.reg on disk can lag the wineserver's copy by up to half a minute; the values a game
         // wrote when it ended a while ago are there.
         let registry = (try? String(contentsOf: places.prefix.appendingPathComponent("user.reg"), encoding: .utf8)) ?? ""
-        for key in unityKeys(installDir: game.installDir) {
-            let values = dwordValues(inRegistry: registry, key: key)
-            let changes = unityChanges(values, size: size)
-            guard !changes.isEmpty, Engine.importRegistry(registryImport(key: key, values: changes), wine: wine) else { continue }
-            notes.append("\(key.split(separator: "\\").last ?? ""): \(unitySize(values).map { "\($0) → " } ?? "")\(size)")
+        // Arguments of the player's own that set the screen rule; a VR game's window only mirrors the headset.
+        let modeStays = game.isVROnly || MacUnityScreen.setsScreen(arguments)
+        for (key, version) in unityPrograms(installDir: game.installDir) {
+            let mark = screenMark(game.gameID, key: key)
+            let plan = unityPlan(dwordValues(inRegistry: registry, key: key), version: version, size: size, screens: screenSizes(),
+                                 known: screenKnown(mark), modeStays: modeStays)
+            if !plan.changes.isEmpty, !Engine.importRegistry(registryImport(key: key, values: plan.changes), wine: wine) { continue }
+            noteScreen(mark, plan.next)
+            guard !plan.changes.isEmpty else { continue }
+            notes.append("\(key.split(separator: "\\").last ?? ""): \(plan.was.map { "\($0) → " } ?? "")\(size)")
         }
         // Eidos-Montréal's and Crystal Dynamics' games: Fullscreen, FullscreenWidth, FullscreenHeight.
         for key in screenKeys(inRegistry: registry, gameName: game.name) {
@@ -122,11 +128,17 @@ enum GameResolution {
 
     /// The registry keys of the Unity programs in a game folder: Software\<company>\<product>, as
     /// <Program>_Data/app.info names them.
-    static func unityKeys(installDir: URL) -> [String] {
-        let keys = unityDataFolders(installDir: installDir).compactMap { data in
-            (try? String(contentsOf: data.appendingPathComponent("app.info"), encoding: .utf8)).flatMap(unityKey(appInfo:))
+    static func unityKeys(installDir: URL) -> [String] { unityPrograms(installDir: installDir).map(\.key) }
+
+    /// Each such key once, with the major version of the Unity that built the program (5, 2017, 6000); nil where it can't be read.
+    static func unityPrograms(installDir: URL) -> [(key: String, version: Int?)] {
+        var programs: [String: Int?] = [:]
+        for data in unityDataFolders(installDir: installDir) {
+            guard let info = try? String(contentsOf: data.appendingPathComponent("app.info"), encoding: .utf8), let key = unityKey(appInfo: info),
+                  programs[key] == nil else { continue }
+            programs[key] = .some(UnityDialog.unityVersion(dataFolder: data)?.major)
         }
-        return Array(Set(keys)).sorted()
+        return programs.keys.sorted().map { ($0, programs[$0]!) }
     }
 
     /// A game folder's <Program>_Data folders: next to the program, which some games keep one folder down.
@@ -140,25 +152,29 @@ enum GameResolution {
         return folders.filter { $0.lastPathComponent.hasSuffix("_Data") }
     }
 
-    /// "Team17\nOvercooked2" → Software\Team17\Overcooked2. Nil for names a .reg file can't carry
-    /// safely (Wine's regedit reads REGEDIT4 files as ANSI) and for keys a game has no business in.
+    /// "Team17\nOvercooked2" → Software\Team17\Overcooked2, "Röki" as the game writes it (`Engine.registryFile` carries such
+    /// letters). Nil for names a .reg file can't carry safely and for keys a game has no business in.
     static func unityKey(appInfo text: String) -> String? {
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         guard lines.count >= 2 else { return nil }
         let names = lines.prefix(2)
-        guard names.allSatisfy({ name in
-            !name.isEmpty && name.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value < 0x7f && !"\\[]".unicodeScalars.contains($0) }
-        }) else { return nil }
+        guard names.allSatisfy(Engine.isPlainProgramName) else { return nil }
         let key = "Software\\" + names.joined(separator: "\\")
         return Engine.isAllowedRegistryKey("HKEY_CURRENT_USER\\" + key) ? key : nil
     }
 
     /// "Screenmanager Resolution Width_h182942802" → "Screenmanager Resolution Width". Unity puts a
-    /// hash of the name behind it, the same in every game; Nightforge only uses the names it finds.
+    /// hash of the name behind it, the same in every game (`unityName`).
     static func unityBase(_ name: String) -> String {
         guard let marker = name.range(of: "_h", options: .backwards) else { return name }
         let hash = name[marker.upperBound...]
         return !hash.isEmpty && hash.allSatisfy(\.isASCII) && hash.allSatisfy(\.isNumber) ? String(name[..<marker.lowerBound]) : name
+    }
+
+    /// "Screenmanager Resolution Width" → "Screenmanager Resolution Width_h182942802", for a game that has stored nothing
+    /// yet: Bernstein's hash of the name (times 33, xor), which gives every number in the registries read so far.
+    static func unityName(_ base: String) -> String {
+        "\(base)_h\(base.utf8.reduce(UInt32(5381)) { ($0 &* 33) ^ UInt32($1) })"
     }
 
     /// What a Unity game's remembered screen needs for full screen at `size`: only when it's set to
@@ -185,6 +201,68 @@ enum GameResolution {
             for name in names(base) where values[name] != value { changes[name] = value }
         }
         return changes
+    }
+
+    /// What to write before a Unity game starts, and what is known of its key (`ScreenKnown`) once that's done.
+    ///
+    /// **No mode of its own yet, the first start.** Unity then takes the build's default, and that can be a window:
+    /// EARTHLOCK (Unity 5.6) came up as 1512×982 with a title bar over the MacBook's 1512×982 (31.12.2026) and kept that.
+    /// So the mode is written beforehand, not given as `-screen-fullscreen 1` as Mac versions get it (MacUnityScreen):
+    /// arguments ride along in Steam's -applaunch, where they'd drop the launch option the player chose
+    /// (SteamLaunchChoice.keepsArguments) and reach none of the options that take none, and the start ladder would count
+    /// them as another way. What keeps MacUnityScreen from the preferences doesn't hold here: every Unity up to 2017
+    /// has the same key and names, and compares nothing. From 2018 on Unity drops a stored mode whose "… Default" isn't
+    /// the build's, which Nightforge can't read. So the default goes along as a window (3): where that's the build's,
+    /// the mode written stays; where it isn't, Unity goes back to a build's default that is no window. A Unity whose
+    /// version can't be read gets nothing. The key stays unknown: should the game open its window after all, that
+    /// picture isn't the player's choice, and the next start mends it.
+    ///
+    /// **A window nobody picked** is as large as a display (`screens`, `fillsScreen`), before any start in full screen showed a picture
+    /// (`.seen`): it becomes full screen, once. From then on a window is the player's for good (`.seen` stays, unlike in
+    /// `screenPlan`). One of another size is left alone.
+    ///
+    /// `modeStays`: arguments set the screen, or it's a VR game – only a full screen's size is kept right.
+    static func unityPlan(_ values: [String: UInt32], version: Int?, size: Size, screens: [Size], known: ScreenKnown?,
+                          modeStays: Bool = false) -> (changes: [String: UInt32], next: ScreenKnown?, was: String?) {
+        let newer = "Screenmanager Fullscreen mode", older = "Screenmanager Is Fullscreen mode"
+        func stored(_ base: String) -> String? { values.keys.sorted().first { unityBase($0) == base } }
+        guard size.width > 0, size.height > 0 else { return ([:], known, nil) }
+        guard let mode = stored(newer) ?? stored(older) else {
+            guard let version, !modeStays else { return ([:], known, nil) }
+            var first = ["Screenmanager Resolution Width": UInt32(size.width), "Screenmanager Resolution Height": UInt32(size.height)]
+            if version < 2018 {
+                first[older] = 1
+            } else {
+                first.merge([newer: 1, newer + " Default": 3, "Screenmanager Resolution Use Native": 1]) { _, new in new }
+            }
+            return (Dictionary(uniqueKeysWithValues: first.map { (stored($0.key) ?? unityName($0.key), $0.value) }), known, "first start")
+        }
+        let isWindow = unityBase(mode) == newer ? values[mode]! > 1 : values[mode] != 1
+        if isWindow {
+            guard !modeStays, known != .seen, let window = unityWindow(values), fillsScreen(window, screens) else { return ([:], known, nil) }
+        }
+        var full = values
+        if isWindow { full[mode] = 1 }  // Unity 2018 and later: the full-screen window, no switch of the Mac's mode
+        var changes = unityChanges(full, size: size)
+        // No picture since the last start: user.reg may not have the window yet that start left (see `screenPlan`).
+        if isWindow || known == .waiting { changes[mode] = full[mode] }
+        return (changes, known == .seen ? .seen : .waiting, isWindow ? "window" : unitySize(values)?.description)
+    }
+
+    /// As wide as a display and as high, or short of it by no more than the menu bar and the window's title take: Cat Quest's first
+    /// window on a 1920×1080 TV was 1920×1018 inside (1.1.2027). That's 6 % there and about 7 % on a MacBook; 1920×1080 on a
+    /// 1920×1200 display is short by 10 % and a size somebody may have picked.
+    static func fillsScreen(_ window: Size, _ screens: [Size]) -> Bool {
+        screens.contains { $0.width == window.width && window.height <= $0.height && ($0.height - window.height) * 100 <= $0.height * 8 }
+    }
+
+    /// The size of a Unity game's window: newer ones keep it beside the full screen's (Unity 6: "Resolution Window Width").
+    static func unityWindow(_ values: [String: UInt32]) -> Size? {
+        func value(_ base: String) -> UInt32? { values.first { unityBase($0.key) == base }?.value }
+        guard let width = value("Screenmanager Resolution Window Width"), let height = value("Screenmanager Resolution Window Height") else {
+            return unitySize(values)
+        }
+        return Size(width: Int(width), height: Int(height))
     }
 
     /// The size a Unity game remembers, for the log.
@@ -468,7 +546,7 @@ enum GameResolution {
     /// Letters and digits, lower case: "Marvel's Guardians of the Galaxy" → "marvelsguardiansofthegalaxy".
     static func plainName(_ name: String) -> String { String(name.lowercased().filter { $0.isLetter || $0.isNumber }) }
 
-    /// What Nightforge knows of such a key from the starts before.
+    /// What Nightforge knows of such a key, or of a Unity game's, from the starts before.
     enum ScreenKnown: String {
         /// Full screen when the game last started, no picture since. A window found now is the game's own: its
         /// start on DXMT failed for want of Direct3D 12 and put its first window back within five seconds

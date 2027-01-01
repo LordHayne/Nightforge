@@ -20,7 +20,7 @@ int nightforge_pace_marked(const char *marker);
 // none, -1 where it may not. Three things have to agree, each from a different place:
 // `marker` – NIGHTFORGE_PACE_MARKER from the environment the process inherited;
 // `permit` – the text of Nightforge's permit file, written for one start only and never for a game with an
-//   anti-cheat or a cheat protection of its own: "<limit>\n<Windows folder of the game>\n", the limit 0…1000;
+//   anti-cheat or a cheat protection of its own: "<limit>\n<Windows folder of the game>\n", the limit 0…4095;
 // `program` – the process's argv[0], which Wine sets to the Windows path of the program it runs.
 // The program has to lie in the permit's folder (case and slashes aside).
 int nightforge_pace_permitted(const char *marker, const char *permit, const char *program);

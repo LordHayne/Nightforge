@@ -229,9 +229,44 @@ struct SubprocessTest {
         check(GameProcesses.curtainLook(marker: marker, folder: nil, front: 500)?.pids == [500], "and the curtain sees it")
         ProcessList.source = nil
 
+        umlauts()
         await processEnd()
         print(failures == 0 ? "✓ Subprocess" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// A game in a folder with an umlaut, asked of the real ps – for that one process, a stand-in – as an app from the Dock asks
+    /// it: without a locale.
+    static func umlauts() {
+        let locale = ["LANG", "LC_ALL", "LC_CTYPE"], before = locale.map { ProcessInfo.processInfo.environment[$0] }
+        locale.forEach { unsetenv($0) }
+        defer { for (name, value) in zip(locale, before) { if let value { setenv(name, value, 1) } } }
+        let script = FileManager.default.temporaryDirectory.appendingPathComponent("ps-\(UUID().uuidString)")
+        let program = ProcessList.program
+        ProcessList.reset()
+        defer {
+            ProcessList.program = program
+            try? FileManager.default.removeItem(at: script)
+        }
+        let marker = "\\steamapps\\common\\\u{DC}berraschung\\", mac = "/Volumes/\u{DC}berspiel/Game/"
+        for (name, id) in [("Z:\\Games" + marker + "x.exe", "windows"), (mac + "Game.app/Contents/MacOS/Game", "mac")] {
+            for spelling in ProcessList.spellings(name) {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: "/bin/bash")
+                // Out of a file: Foundation's Process writes every "ü" of its arguments as two characters.
+                try? Data("exec -a '\(spelling)' /bin/sleep 20\n".utf8).write(to: script)
+                process.arguments = [script.path]
+                guard (try? process.run()) != nil else { return check(false, "the stand-in started") }
+                defer { process.terminate() }
+                usleep(300_000)
+                try? "#!/bin/sh\nexec /bin/ps -ww -p \(process.processIdentifier) -o \"$2\"\n".write(to: script, atomically: true, encoding: .utf8)
+                try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+                ProcessList.program = script.path
+                let found = GameProcesses.runningNow([marker.lowercased(): "windows", mac.lowercased(): "mac"])
+                check(found == [id: process.processIdentifier], "\(spelling) (\(spelling.utf8.count) bytes) is that game: \(String(describing: found)), ps: \(ProcessList.ps("command=") ?? "nothing")")
+            }
+        }
+        check(ProcessList.spellings("/Games/X") == ["/Games/X"], "without an umlaut there is one way to write it")
     }
 
     /// ProcessEnd: the end of a process from the kernel, the moment it comes – what Steam for Mac's

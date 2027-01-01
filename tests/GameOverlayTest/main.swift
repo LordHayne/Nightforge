@@ -379,14 +379,21 @@ struct GameOverlayTest {
 
     /// What the overlay does to a game, and when it may run on.
     static func stillness() {
-        check(OverlayRules.stillness(platform: .windows, onlineOnly: false) == .paused, "a Windows game is stopped")
-        check(OverlayRules.stillness(platform: .windows, onlineOnly: true) == .paused,
+        check(OverlayRules.stillness(platform: .windows, onlineOnly: false, handsOff: false) == .paused, "a Windows game is stopped")
+        check(OverlayRules.stillness(platform: .windows, onlineOnly: true, handsOff: false) == .paused,
               "… an online one too, until winebus can keep the pad from it")
-        check(OverlayRules.stillness(platform: .mac, onlineOnly: false) == .paused, "a Mac version is stopped")
-        check(OverlayRules.stillness(platform: .mac, onlineOnly: true) == .hearsPad, "an online Mac version can't be: the overlay says so")
-        check(OverlayRules.runsOnIfSilent(platform: .windows, onlineOnly: true), "an online Windows game runs on if the driver answers")
-        check(!OverlayRules.runsOnIfSilent(platform: .windows, onlineOnly: false), "… any other is stopped")
-        check(!OverlayRules.runsOnIfSilent(platform: .mac, onlineOnly: true), "… a Mac version has no such driver")
+        check([false, true].allSatisfy { OverlayRules.stillness(platform: .windows, onlineOnly: $0, handsOff: true) == .hearsPad },
+              "… never one with an anti-cheat, online or not")
+        check([false, true].allSatisfy { OverlayRules.stillness(platform: .mac, onlineOnly: false, handsOff: $0) == .paused }, "a Mac version is stopped")
+        check(OverlayRules.stillness(platform: .mac, onlineOnly: true, handsOff: false) == .hearsPad, "an online Mac version can't be: the overlay says so")
+        check(OverlayRules.runsOnIfSilent(platform: .windows, onlineOnly: true, handsOff: false), "an online Windows game runs on if the driver answers")
+        check(OverlayRules.runsOnIfSilent(platform: .windows, onlineOnly: false, handsOff: true), "… one with an anti-cheat waits for the answer too")
+        check(!OverlayRules.runsOnIfSilent(platform: .windows, onlineOnly: false, handsOff: false), "… any other is stopped")
+        check(!OverlayRules.runsOnIfSilent(platform: .mac, onlineOnly: true, handsOff: true), "… a Mac version has no such driver")
+        check(OverlayRules.settled(heard: true, handsOff: false) == .silenced && OverlayRules.settled(heard: false, handsOff: false) == .paused,
+              "an online game: the answer decides whether it stands")
+        check(OverlayRules.settled(heard: true, handsOff: true) == .silenced && OverlayRules.settled(heard: false, handsOff: true) == .hearsPad,
+              "… with an anti-cheat it runs on without one, and the overlay says that it hears the pad")
         check(!OverlayRules.mayRunOn(padIdle: false, waited: 0.2), "a held button: it waits")
         check(OverlayRules.mayRunOn(padIdle: true, waited: 0), "nothing held: at once")
         check(OverlayRules.mayRunOn(padIdle: false, waited: OverlayRules.releaseLimit), "a stick kept pushed: not for ever")
@@ -1617,6 +1624,9 @@ struct GameOverlayTest {
         check(detail("Its window is open.") == "Its window is open.", "the start's sentence")
         check(detail("Its window is open.", asks: true, pad: true) == nil, "under a question it waits for, with the pad's buttons: no sentence")
         check(detail(firstTime: true) == LaunchPhase.firstTimeSentence && detail("x", firstTime: true) == "x", "a long first start: its sentence, after the start's own")
+        check(LibraryModel.curtainDetail(sentence: nil, asks: false, firstTime: true, macOSUpdated: true) == LaunchPhase.macOSUpdateSentence
+              && LibraryModel.curtainDetail(sentence: nil, asks: false, macOSUpdated: true) == nil,
+              "after a macOS update that's what it says, and only at a long wait")
         // A long first start's sentence only after a minute, and only for what's done once.
         let wait = LaunchPhase.firstTimeAfter
         check(!LibraryModel.longFirstTime(phase: .settingUp, repair: nil, shaders: false, waited: wait - 1)

@@ -10,6 +10,8 @@ struct LauncherState: Equatable, Identifiable {
         case signingIn
         /// `name` where the store gives one; Battle.net's files only hold the mail address, which stays out of it.
         case signedIn(name: String?)
+        /// Steam for Mac is, and the setup for the Windows games was never done.
+        case macOnly
         /// The store ended the sign-in. The games stay.
         case signedOut
         /// Signed in, but the last update didn't get through. The games still play.
@@ -20,7 +22,7 @@ struct LauncherState: Equatable, Identifiable {
 
     /// What a press on the card, or on the row's button, does.
     enum Action: Equatable {
-        case signIn, signInAgain, retry, manage, getClient
+        case signIn, signInAgain, retry, manage, setUp, getClient
     }
 
     /// What the state is made from: read from the store or its client (`LibraryModel.refreshLaunchers`).
@@ -32,6 +34,8 @@ struct LauncherState: Equatable, Identifiable {
         /// The store or its client still holds the sign-in.
         var signedIn = false
         var clientMissing = false
+        /// Steam for Mac is signed in, and Nightforge's Steam for the Windows games was never set up.
+        var macOnly = false
         var name: String?
         var sync = StoreSync()
         var games = 0
@@ -59,13 +63,14 @@ struct LauncherState: Equatable, Identifiable {
         if !facts.connected { return .notSignedIn }
         if !facts.signedIn || facts.sync.state == .signedOut { return .signedOut }
         if facts.sync.failed { return .unreachable(facts.sync) }
+        if facts.macOnly { return .macOnly }
         return .signedIn(name: facts.name)
     }
 
     /// Counted in Settings › Stores' "3 of 4 signed in".
     var isSignedIn: Bool {
         switch account {
-        case .signedIn, .unreachable: return true
+        case .signedIn, .macOnly, .unreachable: return true
         case .notSignedIn, .signingIn, .signedOut, .noClient: return false
         }
     }
@@ -77,6 +82,7 @@ struct LauncherState: Equatable, Identifiable {
         case .signingIn: return L10n.t("Waiting for sign-in …")
         case .signedIn(let name?): return L10n.t("Signed in – %@", name)
         case .signedIn(nil): return L10n.t("Signed in")
+        case .macOnly: return L10n.t("Only Mac games so far")
         case .signedOut: return L10n.t("Signed out")
         case .unreachable: return L10n.t("Not reachable")
         case .noClient: return L10n.t("Not installed")
@@ -88,6 +94,7 @@ struct LauncherState: Equatable, Identifiable {
         switch account {
         case .notSignedIn, .signingIn: return pitch
         case .signedIn: return games == 1 ? L10n.t("1 game in your library") : L10n.t("%ld games in your library", games)
+        case .macOnly: return L10n.t("Your Windows games still need to be set up.")
         case .signedOut: return L10n.t("Your games stay here. Sign in again to download and to play online.")
         case .unreachable(let sync): return StoreSyncText.text(provider: provider, sync: sync) ?? ""
         case .noClient: return L10n.t("Battle.net for Mac isn't on this Mac yet. Nightforge shows what it has installed.")
@@ -111,6 +118,7 @@ struct LauncherState: Equatable, Identifiable {
         case .notSignedIn: return .signIn
         case .signingIn: return nil
         case .signedIn, .unreachable: return .manage
+        case .macOnly: return .setUp
         case .signedOut: return .signInAgain
         case .noClient: return .getClient
         }
@@ -125,6 +133,7 @@ struct LauncherState: Equatable, Identifiable {
         case .signInAgain: return L10n.t("Sign In Again")
         case .retry: return L10n.t("Try Again")
         case .manage: return L10n.t("Manage")
+        case .setUp: return L10n.t("Set Up Windows Games")
         case .getClient: return L10n.t("Get %@", provider.label)
         }
     }
@@ -135,6 +144,7 @@ struct LauncherState: Equatable, Identifiable {
         case .signIn, .signInAgain: return L10n.t("Sign In")
         case .retry: return L10n.t("Try Again")
         case .manage: return L10n.t("Manage")
+        case .setUp: return L10n.t("Set Up")
         case .getClient: return L10n.t("Get")
         }
     }
@@ -170,6 +180,8 @@ struct LauncherState: Equatable, Identifiable {
 /// thread (`read`), like everything that touches the disk here.
 struct LauncherClients: Equatable {
     var steamSignedIn = false
+    /// Nightforge's own Steam, for the Windows games, is there.
+    var steamSetUp = false
     /// The name Steam shows; never the login name.
     var steamName: String?
     var battleNetInstalled = false
@@ -177,7 +189,9 @@ struct LauncherClients: Equatable {
 
     nonisolated static func read() -> LauncherClients {
         var clients = LauncherClients()
-        clients.steamSignedIn = Engine.isSteamSignedIn || MacSteam.hasSignedIn
+        // Once Nightforge's Steam is there, its sign-in counts: Steam for Mac's says nothing about the Windows games (issue 74).
+        clients.steamSetUp = Engine.isSteamInstalled
+        clients.steamSignedIn = Engine.isSteamSignedIn || (!clients.steamSetUp && MacSteam.hasSignedIn)
         clients.steamName = SteamLogin.personaName(steamRoot: Engine.steamRoot) ?? SteamLogin.personaName(steamRoot: MacSteam.root)
         clients.battleNetInstalled = BattleNetClient.app != nil
         clients.battleNetSignedIn = BattleNetClient.isSignedIn()
@@ -291,6 +305,7 @@ extension LibraryModel {
         case .steam:
             facts.connected = clients.steamSignedIn
             facts.signedIn = clients.steamSignedIn
+            facts.macOnly = clients.steamSignedIn && !clients.steamSetUp
             facts.name = clients.steamName
         case .epic:
             facts.signingIn = facts.signingIn || epic.connecting
@@ -320,9 +335,9 @@ extension LibraryModel {
         route == .launchers || (route == .home && showsFirstStart && setup.stage == .launchers)
     }
 
-    /// The highlight goes on `provider`'s card, else the first store still to sign in to.
+    /// The highlight goes on `provider`'s card, else the first store still to set up or sign in to.
     func focusLauncherCards(_ provider: Provider? = nil) {
-        let target = provider ?? lastLauncher ?? launchers.first { $0.action == .signIn }?.provider ?? .steam
+        let target = provider ?? lastLauncher ?? launchers.first { $0.action == .setUp || $0.action == .signIn }?.provider ?? .steam
         PadFocus.shared.focus(LauncherState.cardID(target))
     }
 
@@ -333,6 +348,7 @@ extension LibraryModel {
         case .signIn, .signInAgain: connect(provider)
         case .retry: refreshStores(force: true)
         case .manage: managedLauncher = provider
+        case .setUp: setUpEngine()
         case .getClient: setUpBattleNet()  // Blizzard's page itself unless `battleNetSetup` is on
         }
     }

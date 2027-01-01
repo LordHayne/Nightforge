@@ -46,10 +46,12 @@ enum D3DMetalPace {
     /// What the permit says, nil for none: the limit (0 for a start without one, which still needs the library:
     /// wrapper/d3dmetal-registers.c keeps macOS's locks whole on D3DMetal) and the game's folder as Wine names it ("C:\…", "Z:\Volumes\…").
     static func permit(limit: Int, gameFolder: String, handsOff: Bool, d3dMetal: Bool) -> String? {
-        guard !handsOff, d3dMetal, (0...1000).contains(limit), gameFolder.count >= 4,
+        guard !handsOff, d3dMetal, (0...4095).contains(limit), gameFolder.count >= 4,
               gameFolder.dropFirst().first == ":" else { return nil }
         let folder = gameFolder.hasSuffix("\\") ? String(gameFolder.dropLast()) : gameFolder
-        return "\(limit)\n\(folder)\n"
+        // "ü" as one character, as Windows has it; a URL's path has it as two, "u" and the dots. The library takes either, or
+        // both in one path (wrapper/d3dmetal-pace-rules.c): by bytes, a game in such a folder got no permit (31.12.2026).
+        return "\(limit)\n\(folder.precomposedStringWithCanonicalMapping)\n"
     }
 
     /// Takes the permit away – this file only. Not from a test program with the player's real home (TestGuard).

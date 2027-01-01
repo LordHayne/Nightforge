@@ -195,8 +195,14 @@ enum StartEvidence {
         static let noJudgement = End(event: .ended, reason: Reason.noJudgement)
     }
 
-    /// The reasons of the ends above, by their exact words: scripts/laeuft-liste.py reads `workedAgain` by them.
+    /// The reasons of the ends above, by their exact words: scripts/laeuft-liste.py reads an end by them.
     enum Reason {
+        /// A picture, and the game's crash after it: the game left a report (CrashSigns), or was gone within seconds with Wine's word
+        /// of it in the log (PictureCrash).
+        static let crashReport = "crash report after its first picture"
+        static let crashedSoon = "crashed right after its first picture"
+        /// Ends whose picture speaks for no way (`proofs`).
+        static let crashes: Set<String> = [crashReport, crashedSoon]
         static let workedAgain = "counted as working on its proven way"
         static let calledOffBeforeStart = "called off before the game started"
         static let notStarted = "the game never started"
@@ -358,7 +364,8 @@ enum StartEvidence {
     /// time it worked; a way that worked isn't made a failure by a later bad start. Starts that don't speak for
     /// their way (`speaksForItsWay`) leave no proof of a way – what their recipe was and how it went is kept
     /// all the same (`workedWith`, `failedWith`): the outcome of a start belongs to the recipe it began with.
-    /// An end after a picture is no `worked` but `picture`; lines from before 5.12.2026 that say otherwise
+    /// An end after a picture is no `worked` but `picture`, and nothing where the game crashed on it (`Reason.crashes`: up to
+    /// 30.12.2026 a crash spoke for its way with the next game of the sort); lines from before 5.12.2026 that say otherwise
     /// stay and count as written (GTFO on D3DMetal).
     static func proofs(_ entries: [Entry]) -> [String: Proof] {
         var proofs: [String: Proof] = [:]
@@ -400,7 +407,7 @@ enum StartEvidence {
                 case .failed:
                     if !proof.worked.contains(way) { proof.failed.insert(way) }
                 case .ended:
-                    if entry.picture == true { proof.picture.insert(way) }
+                    if entry.picture == true, entry.reason.map(Reason.crashes.contains) != true { proof.picture.insert(way) }
                 case .gaveUp:
                     break
                 }

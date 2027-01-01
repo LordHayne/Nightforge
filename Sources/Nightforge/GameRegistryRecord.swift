@@ -20,8 +20,9 @@ enum GameRegistryRecord {
             self.text = text
         }
 
+        /// Of the file for letters beyond ASCII: what an older Nightforge noted for those lies under a wrong name.
         var digest: String {
-            SHA256.hash(data: Data(text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+            SHA256.hash(data: text.utf8.allSatisfy { $0 < 0x80 } ? Data(text.utf8) : Engine.registryFile(text)).prefix(16).map { String(format: "%02x", $0) }.joined()
         }
     }
 

@@ -133,7 +133,7 @@ extension LibraryModel: PlayerUpdateWork {
                 errorMessage = PlayerUpdateText.noRoom(game.name, needs: PlayerUpdateRules.needs(LibraryScanner.updateState(of: game), pending: game.pendingUpdate),
                                                        free: Self.freeSpace(at: SpaceCheck.existingFolder(for: game.installDir)))
             }
-        case .offline, .steam:
+        case .offline, .noRoomForSaves, .savesBusy, .steam:
             // On its page the line under the button says it.
             if !inSight, let line = PlayerUpdateText.gaveUp(end, provider: update.id.provider) { Toasts.shared.show("\(update.name): \(line)") }
         }
@@ -185,6 +185,8 @@ enum PlayerUpdateText {
     static func gaveUp(_ end: PlayerUpdateEnd, provider: Provider) -> String? {
         switch end {
         case .offline: return L10n.t("%@ can't be reached. “Play” starts it without the update.", provider.label)
+        case .savesBusy: return L10n.t("Your save is still being backed up. “Play” starts it without the update.")
+        case .noRoomForSaves: return L10n.t("There isn't enough space to back up your save first. “Play” starts it without the update.")
         case .steam(.signIn): return L10n.t("Steam wants you to sign in again. “Update & Play” takes you there.")
         case .steam(.notBegun), .steam(.stalled): return L10n.t("Steam didn't load the update by itself. “Update & Play” loads it right before the start.")
         case .steam(.noRoom), .updated, .addOnFailed, .stopped: return nil

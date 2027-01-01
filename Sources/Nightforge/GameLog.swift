@@ -71,18 +71,27 @@ enum GameLog {
         return "\(game) starts on D3DMetal: " + settings.joined(separator: " ")
     }
 
-    /// For a Steam about to start: appends to the log, starting a fresh one when it has grown large.
+    /// For a Steam about to start: appends to the log, starting a fresh one when it has grown large – but not under a Steam that
+    /// runs. A game's start comes through here too, and its Steam's games would write on in the one moved aside: no frame rate, no
+    /// crash of theirs was seen until Steam started again (Palworld, 31.12.2026).
     static func handleForSteam() -> FileHandle? {
         guard writes else { return nil }
         let fm = FileManager.default
         try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? UInt64, size > 8_000_000 {
+        if let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? UInt64, size > 8_000_000, !isWritten {
             try? fm.removeItem(at: previous)
             try? fm.moveItem(at: url, to: previous)
         }
         // O_APPEND: an old Steam still shutting down and the new one both write to it.
         let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CREAT, 0o644)
         return descriptor < 0 ? nil : FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    }
+
+    /// Whether another program has the log open: Steam and its games, for as long as they run. Under 0.1 s.
+    private static var isWritten: Bool {
+        var pids = [pid_t](repeating: 0, count: 64)
+        let bytes = proc_listpidspath(UInt32(PROC_ALL_PIDS), 0, url.path, 0, &pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        return bytes > 0 && pids.prefix(Int(bytes) / MemoryLayout<pid_t>.size).contains { $0 > 0 && $0 != getpid() }
     }
 
     /// Where the log ends now; what a launch prints comes after it.
@@ -348,8 +357,11 @@ enum GameLog {
     /// and a home folder under any name (`/Users/<name>`, Wine's `C:\users\<name>`, `drive_c/users/<name>`) loses its
     /// name, not only the account's own: another account, a HOME set elsewhere, a name of one or two letters (audit L1).
     /// Wine's own names stay (steamuser, Public, Shared). `user` "" keeps a word like the account's name, as for a game's.
-    static func outbound(_ text: String, home: String = NSHomeDirectory(), user: String = NSUserName(),
-                         machine: [String] = machineNames, kept: [String] = Engine.launchMemoryPaths()) -> String {
+    /// And the player themselves: `fullName` as macOS has it ("Jane Doe", each part), and the Steam accounts this Mac knows
+    /// (`accounts`: login name, shown name, number) – a save folder or a mod in an error line carries them.
+    static func outbound(_ text: String, home: String = NSHomeDirectory(), user: String = NSUserName(), fullName: String = NSFullUserName(),
+                         accounts: [String] = SteamLogin.accountNames(), machine: [String] = machineNames,
+                         kept: [String] = Engine.launchMemoryPaths()) -> String {
         var text = text
         // Longest first: one path inside another goes whole.
         for path in Set(kept).filter({ $0.count >= 4 }).sorted(by: { $0.count > $1.count }) {
@@ -358,6 +370,16 @@ enum GameLog {
         text = redacted(text, home: home, user: user, machine: machine)
         for (pattern, template) in homePatterns {
             text = text.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+        }
+        guard !user.isEmpty else { return text }
+        for name in machineNameList(accounts).map(\.precomposedStringWithCanonicalMapping) {
+            text = text.replacingOccurrences(of: #"(?i)(?<![\p{L}\p{N}<])"# + NSRegularExpression.escapedPattern(for: name) + #"(?![\p{L}\p{N}>])"#,
+                                             with: "<account>", options: .regularExpression)
+        }
+        // Each part of the name, however the program writes itself ("jane-mod.dll"), not inside another word.
+        for word in fullName.precomposedStringWithCanonicalMapping.split(separator: " ") where word.count >= 3 {
+            text = text.replacingOccurrences(of: #"(?i)(?<![\p{L}<])"# + NSRegularExpression.escapedPattern(for: String(word)) + #"(?![\p{L}>])"#,
+                                             with: "<user>", options: .regularExpression)
         }
         return text
     }
@@ -374,6 +396,7 @@ enum GameLog {
 
     static func redacted(_ line: String, home: String = NSHomeDirectory(), user: String = NSUserName(),
                          machine: [String] = machineNames) -> String {
+        let line = spelledOut(line), machine = machine.map(\.precomposedStringWithCanonicalMapping)
         var text = home.isEmpty ? line : line.replacingOccurrences(of: home, with: "~")
         for (pattern, template) in drivePatterns {
             text = text.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
@@ -397,6 +420,33 @@ enum GameLog {
                                              with: "<user>", options: .regularExpression)
         }
         return text
+    }
+
+    /// A line with its letters as they are looked for: "ü" as one character, and not as the "\x00fc" Wine writes for it in
+    /// L"…" (include/wine/debug.h) – behind that a drive's or a player's name went on.
+    static func spelledOut(_ line: String) -> String {
+        let text = line.precomposedStringWithCanonicalMapping
+        guard text.contains(#"\x"#) else { return text }
+        let source = Array(text.utf16)
+        var units: [UInt16] = [], at = 0
+        while at < source.count {
+            if source[at] == 0x5C, at + 1 < source.count {
+                if source[at + 1] == 0x5C {  // a backslash of the path's own
+                    units += [0x5C, 0x5C]
+                    at += 2
+                    continue
+                }
+                if source[at + 1] == 0x78, at + 5 < source.count,
+                   let unit = UInt16(String(decoding: source[(at + 2)...(at + 5)], as: UTF16.self), radix: 16), unit >= 0x80 {
+                    units.append(unit)
+                    at += 6
+                    continue
+                }
+            }
+            units.append(source[at])
+            at += 1
+        }
+        return String(decoding: units, as: UTF16.self)
     }
 
     /// Paths that name the Mac's drives and its account's temp folder: an external drive's name up to

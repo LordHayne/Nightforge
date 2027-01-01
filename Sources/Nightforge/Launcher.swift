@@ -141,9 +141,12 @@ enum GraphicsLayer: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var label: String {
+    var label: String { self == .automatic ? L10n.t("Automatic") : name }
+
+    /// The label in English, whatever the app's language: a report is read on GitHub.
+    var name: String {
         switch self {
-        case .automatic: return L10n.t("Automatic")
+        case .automatic: return "Automatic"
         case .dxmt: return "DXMT (Metal)"
         case .dxvk: return "DXVK (Vulkan)"
         case .wined3d: return "WineD3D (OpenGL)"
@@ -770,7 +773,8 @@ enum Launcher {
             // Before regedit: it would join what's left of a session with msync the other way.
             if Engine.steamRunningKnown == false { Engine.applyMsyncMode(runner) }
             Engine.applyGameSettings(options.graphics, profile: profile, installDir: game.installDir, wine: runner, recipe: recipe)
-            GameResolution.fit(game, profile: profile, retina: Engine.retinaModeForStart, wine: runner)
+            GameResolution.fit(game, profile: profile, arguments: recipe.arguments + splitArguments(options.extraArgs),
+                               retina: Engine.retinaModeForStart, wine: runner)
             // The game's Wine switches come with Steam's environment (Engine.prepareLaunchEnvironment).
             let switches = Engine.launchEnvironment.filter { GameEnvironment.allowed[$0.key] != nil && !$0.value.isEmpty }
             if !switches.isEmpty { GameLog.note("\(game.name) starts with \(GameEnvironment.describe(switches)) through Steam") }
@@ -787,6 +791,7 @@ enum Launcher {
                 steamBegins = Engine.steamBeginsNow()
                 SteamGuideButton.turnOff(steamRoot: Engine.steamRoot)
                 SteamProgram.apply(steamRoot: Engine.steamRoot)
+                SteamLibraries.spellOut(steamRoot: Engine.steamRoot)
                 startsSteam = true
             }
         }
@@ -888,7 +893,8 @@ enum Launcher {
         if lighter { SlowPlay.answered(game.gameID) }
         Engine.applyGameSettings(options.graphics, profile: profile, installDir: game.installDir, wine: runner, recipe: recipe)
         // It joins the Wine session that runs, or starts one in the Retina mode the prefix has.
-        GameResolution.fit(game, profile: profile, retina: Engine.retinaModeApplied, wine: runner)
+        GameResolution.fit(game, profile: profile, arguments: recipe.arguments + splitArguments(options.extraArgs),
+                           retina: Engine.retinaModeApplied, wine: runner)
 
         let layer = options.graphics == .automatic ? (profile?.graphics ?? Engine.defaultGraphics) : options.graphics
         var environment = directEnvironment(game, layer: layer, usesD3D9: usesD3D9, runner: runner, options: options,

@@ -19,6 +19,7 @@ import SwiftUI
 /// game gets a backlog from GameController on running on hasn't been seen yet. A Mac game that only
 /// runs online isn't stopped: it keeps hearing the pad, and the overlay says so (OverlayStillness).
 /// A Windows game that only runs online isn't stopped either, if the driver answers; it can't hear the pad.
+/// One with an anti-cheat is never stopped (OverlayRules.stillness).
 @MainActor
 enum GameOverlay {
     final class State: ObservableObject {
@@ -79,6 +80,8 @@ enum GameOverlay {
     /// The frame limits picked, kept one after the other.
     private static var keepingMode: Task<Void, Never>?
     private static var pausedKey: String { "overlayPaused" }
+    /// When a game was held since Nightforge started: none of it is play time (PlayTime).
+    private(set) static var pauses: [PlayTime.Pause] = []
 
     static var isOpen: Bool { panel?.isVisible == true }
 
@@ -308,7 +311,7 @@ enum GameOverlay {
             + "\(visible ? "visible" : "hidden") to macOS, the panel L\(panel.level.rawValue), the game's windows \(GameProcesses.windowList(Set(pids)))"
         if shows(inFront: covering?.isEmpty == true, occlusionVisible: visible) {
             if again { GameLog.note("Overlay seen for \(state.game) once raised (\(seen))") }
-            if pause, !runsOnSilenced() { stop(pids) }
+            if pause || state.context.runsOnIfSilent, !runsOnSilenced() { stop(pids) }
             return
         }
         if !again {
@@ -328,14 +331,16 @@ enum GameOverlay {
     }
 
     /// A Windows game that only runs online isn't stopped when our Wine driver has answered that it
-    /// keeps the pad from it; if not, it's stopped like any other.
+    /// keeps the pad from it; if not, it's stopped like any other. One with an anti-cheat runs on either way.
     private static func runsOnSilenced() -> Bool {
         guard state.context.runsOnIfSilent else { return false }
-        let heard = PadSilence.heard
-        state.context.stillness = heard ? .silenced : OverlayRules.said(.paused, processes: gamePids.count)
-        state.paused = !heard && !gamePids.isEmpty
-        GameLog.note("Overlay: \(state.game) only runs online, " + (heard ? "the pad driver answered: it runs on" : "no answer from the pad driver: it stops"))
-        return heard
+        let heard = PadSilence.heard, handsOff = state.context.handsOff
+        let settled = OverlayRules.settled(heard: heard, handsOff: handsOff)
+        state.context.stillness = OverlayRules.said(settled, processes: gamePids.count)
+        state.paused = settled == .paused && !gamePids.isEmpty
+        GameLog.note("Overlay: \(state.game) " + (handsOff ? "has an anti-cheat, " : "only runs online, ")
+            + (heard ? "the pad driver answered: " : "no answer from the pad driver: ") + (settled == .paused ? "it stops" : "it runs on"))
+        return settled != .paused
     }
 
     /// Whether the panel shows: nothing in front of it on the Space shown, and macOS counts it as
@@ -565,11 +570,14 @@ enum GameOverlay {
         guard !pids.isEmpty else { return }
         UserDefaults.standard.set(pids.map(Int.init), forKey: pausedKey)
         for pid in pids { kill(pid, SIGSTOP) }
+        pauses = PlayTime.pausing(pauses, at: PlayTime.now)
     }
 
+    /// SIGCONT alone leaves some of a Windows game's waits asleep: Nightforge's library in it wakes them (wrapper/after-pause.c).
     private static func cont() {
         let pids = (UserDefaults.standard.array(forKey: pausedKey) as? [Int]) ?? []
         for pid in pids { kill(pid_t(pid), SIGCONT) }
+        pauses = PlayTime.resuming(pauses, at: PlayTime.now)
         UserDefaults.standard.removeObject(forKey: pausedKey)
         state.paused = false
     }
