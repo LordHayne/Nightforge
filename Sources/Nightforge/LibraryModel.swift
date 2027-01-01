@@ -500,8 +500,12 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// Nothing to show and Nightforge's own Steam isn't ready yet.
-    var needsSetup: Bool { allGames.isEmpty && !SetupModel.isComplete }
+    /// Nothing to show, or only Steam for Mac's games, and Nightforge's own Steam isn't ready yet (`SetupModel.isNeeded`).
+    var needsSetup: Bool {
+        SetupModel.isNeeded(gamesEmpty: allGames.isEmpty, onlyMacGames: allGames.allSatisfy { $0.platform == .mac },
+                            skipped: UserDefaults.standard.bool(forKey: SetupModel.skippedKey),
+                            steamInstalled: Engine.isSteamInstalled, complete: SetupModel.isComplete)
+    }
 
     // MARK: - Rosetta
 
@@ -5754,7 +5758,7 @@ final class LibraryModel: ObservableObject {
         case .launchers:
             goHome()
         case .home:
-            return showsFirstStart && (macSteamPrep.back() || setup.back())
+            return showsFirstStart && (macSteamPrep.back() || setup.back(hasGames: !allGames.isEmpty))
         }
         return true
     }

@@ -19,6 +19,7 @@ struct FirstStartTest {
     @MainActor
     static func main() {
         actions()
+        needed()
         rosetta()
         rosettaBeforeIntelCode()
         signInNote()
@@ -136,6 +137,8 @@ struct FirstStartTest {
         check(S.confirmAction(stage: .welcome, phase: .idle) == .begin, "welcome: Return is Let's Go")
         check(S.backAction(stage: .welcome, replay: false) == nil, "welcome: Esc does nothing on the real first start")
         check(S.backAction(stage: .welcome, replay: true) == .skip, "welcome: Esc skips the replay")
+        check(S.backAction(stage: .welcome, replay: false, hasGames: true) == .skip, "welcome with Mac games behind it: Esc skips")
+        check(S.backAction(stage: .checklist, replay: false, hasGames: true) == nil, "… but not once the setup runs")
 
         check(S.confirmAction(stage: .checklist, phase: .running(.engine)) == nil, "checklist: nothing to press while it runs")
         check(S.confirmAction(stage: .checklist, phase: .needsRosetta) == .installRosetta, "checklist: Return installs Rosetta")
@@ -154,6 +157,19 @@ struct FirstStartTest {
         check(S.confirmAction(stage: reveal, phase: .done) == .play, "reveal: Return is Let's Play")
         check(S.backAction(stage: reveal, replay: false) == .play, "reveal: Esc is Let's Play too")
         check(SetupModel.Action.play.label == L10n.t("Let's Play"), "the hint says what the button says")
+    }
+
+    /// Who sees the first start: also whoever had Steam for Mac with games before Nightforge (issue 74, 1.1.2027).
+    static func needed() {
+        func shows(empty: Bool = false, mac: Bool = true, skipped: Bool = false, steam: Bool = false, complete: Bool = false) -> Bool {
+            SetupModel.isNeeded(gamesEmpty: empty, onlyMacGames: mac, skipped: skipped, steamInstalled: steam, complete: complete)
+        }
+        check(shows(empty: true) && shows(empty: true, skipped: true) && shows(empty: true, steam: true), "nothing to show: until it's done")
+        check(!shows(empty: true, steam: true, complete: true), "done, and no games yet: the library says so")
+        check(shows(), "only Steam for Mac's games: the first start all the same")
+        check(!shows(skipped: true), "skipped: never again by itself")
+        check(!shows(steam: true) && !shows(steam: true, complete: true), "set up before: a sign-out doesn't bring the welcome back")
+        check(!shows(mac: false), "a Windows game is there: it came another way, its download asks")
     }
 
     /// The QR code is mentioned before Steam's window opens (while Steam updates itself), and again
@@ -278,12 +294,12 @@ struct FirstStartTest {
         check(!setup.isActive && !setup.isReplay && setup.stage == .welcome, "Let's Play closes it")
 
         setup.replay(setupDone: true)
-        check(setup.back() && !setup.isActive, "Esc on the replay's welcome closes it")
+        check(setup.back(hasGames: false) && !setup.isActive, "Esc on the replay's welcome closes it")
 
         setup.replay(setupDone: true)
         setup.begin()
         setup.reveal(LibraryReveal(great: 1))
-        check(setup.back() && !setup.isActive, "Esc on the reveal is Let's Play")
-        check(!setup.back(), "closed: Esc is the library's again")
+        check(setup.back(hasGames: false) && !setup.isActive, "Esc on the reveal is Let's Play")
+        check(!setup.back(hasGames: false), "closed: Esc is the library's again")
     }
 }

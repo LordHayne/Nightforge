@@ -33,6 +33,9 @@ Zweig `claude/release-041` ab `v0.4.0`, dazu `main` mit der Seite zu 0.4.0. Nur 
 ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, nach dem Release kommt `main` dort hinein.
 
 **Drin (30.12.):**
+- [ ] (ansehen) **Einrichtung trotz Steam für den Mac** (Issue 74 auf GitHub, 1.1.2027). Mit einem installierten Mac-Spiel kam der erste Start nie, und die Steam-Karte zeigte nur „Verwalten“: kein Weg zu den
+      Windows-Spielen. Jetzt entscheidet `SetupModel.isNeeded`, die Willkommensseite lässt sich überspringen (`setupSkipped`), die Karte hat „Windows-Spiele einrichten“ (`LauncherState.Account.macOnly`).
+      Vorher und nachher nachgestellt in `tests/MacGamesFirstTest`. Mit echtem Steam sehen wir es bei Thomas' Neuinstallation.
 - [ ] (ansehen) **Cloud-Spielstände bei GOG und Epic** gehen nicht mehr verloren (`CloudSaveRecord`, aus `claude/spielstand-cloud-05`, 1c844284). In 0.4.0 löschte gogdl in der Cloud, was auf dem Mac fehlte, und
       bei Epic galt der jüngste Stand, auch wenn er nur zehn Minuten alt war. Jetzt ersetzt ein Stand nur den, aus dem er entstanden ist; sonst bewegt sich nichts, und beide bleiben. Belegt mit beiden
       echten Programmen gegen einen eigenen Server (`tests/CloudSyncTest/probe.sh`), mit den echten Stores noch nicht (Block C der Live-Liste). Das Blatt zum Wählen kommt mit 0.5. Wer eine nicht

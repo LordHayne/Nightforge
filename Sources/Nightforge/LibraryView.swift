@@ -438,7 +438,7 @@ private struct HomeLevel: View {
                         VStack(alignment: .leading, spacing: 0) {
                             Spacer(minLength: 24)
                             if model.showsFirstStart {
-                                SetupView(setup: model.setup, macSteam: model.macSteamPrep)
+                                SetupView(setup: model.setup, macSteam: model.macSteamPrep, hasGames: !model.allGames.isEmpty)
                                     .padding(.horizontal, Theme.gutter)
                             } else if !model.isScanning {
                                 EmptyLibrary()
@@ -2594,7 +2594,8 @@ private struct HintBar: View {
         state.firstStart = model.showsFirstStart
         if model.showsFirstStart {
             state.setupConfirm = SetupModel.confirmAction(stage: model.setup.stage, phase: model.setup.phase)?.label
-            state.setupBack = SetupModel.backAction(stage: model.setup.stage, replay: model.setup.isReplay)?.label
+            state.setupBack = SetupModel.backAction(stage: model.setup.stage, replay: model.setup.isReplay,
+                                                    hasGames: !model.allGames.isEmpty)?.label
         }
         state.gameOn = model.gameOnScreen
         state.letterJump = model.offersLetterJump

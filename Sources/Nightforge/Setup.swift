@@ -110,6 +110,18 @@ final class SetupModel: ObservableObject {
     /// Nothing left to do: Steam is installed and someone has signed in.
     static var isComplete: Bool { Engine.isSteamInstalled && Engine.isSteamSignedIn }
 
+    /// "Skip" on the welcome of a Mac that has games already: it doesn't come back by itself, the Steam card leads there.
+    static let skippedKey = "setupSkipped"
+
+    /// Whether Home shows the first start. With nothing to show, until the setup is done. Steam for Mac's games alone are no reason
+    /// to leave it out: whoever had it before Nightforge never got to the Windows games (issue 74, 1.1.2027). A library with a
+    /// Windows game came another way (a bottle, Epic, GOG), and its first download offers the setup (`EngineQuestion`).
+    nonisolated static func isNeeded(gamesEmpty: Bool, onlyMacGames: @autoclosure () -> Bool, skipped: Bool,
+                                     steamInstalled: @autoclosure () -> Bool, complete: @autoclosure () -> Bool) -> Bool {
+        if gamesEmpty { return !complete() }
+        return !skipped && onlyMacGames() && !steamInstalled()
+    }
+
     // MARK: - The pages
 
     /// "Let's Go": the setup's checklist, or in the replay straight to the library check.
@@ -167,11 +179,17 @@ final class SetupModel: ObservableObject {
         Self.confirmAction(stage: stage, phase: phase).map(perform)
     }
 
-    /// Esc and B; false when there's nothing to leave (the setup itself can't be skipped).
-    func back() -> Bool {
-        guard let action = Self.backAction(stage: stage, replay: isReplay) else { return false }
+    /// Esc and B; false when there's nothing to leave (the setup itself can't be skipped). `hasGames`: there is a library behind it.
+    func back(hasGames: Bool) -> Bool {
+        guard let action = Self.backAction(stage: stage, replay: isReplay, hasGames: hasGames) else { return false }
         perform(action)
         return true
+    }
+
+    /// "Skip" on the welcome: for this time in the replay, for good on the first start.
+    func skipWelcome() {
+        if !isReplay { UserDefaults.standard.set(true, forKey: Self.skippedKey) }
+        close()
     }
 
     private func perform(_ action: Action) {
@@ -181,6 +199,7 @@ final class SetupModel: ObservableObject {
         case .showSteam: reopenSteam()
         case .retry: start()
         case .leaveLaunchers: leaveLaunchers()
+        case .skip where stage == .welcome: skipWelcome()
         case .skip, .play: close()
         }
     }
@@ -201,9 +220,9 @@ final class SetupModel: ObservableObject {
         }
     }
 
-    nonisolated static func backAction(stage: Stage, replay: Bool) -> Action? {
+    nonisolated static func backAction(stage: Stage, replay: Bool, hasGames: Bool = false) -> Action? {
         switch stage {
-        case .welcome: return replay ? .skip : nil
+        case .welcome: return replay || hasGames ? .skip : nil
         case .checklist: return nil
         case .launchers: return .leaveLaunchers
         case .checking: return .skip

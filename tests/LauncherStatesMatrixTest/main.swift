@@ -21,11 +21,11 @@ struct LauncherStatesMatrixTest {
         for language in ["english", "german"] {
             UserDefaults.standard.set(language, forKey: AppLanguage.storageKey)
             for provider in Provider.allCases {
-                for bits in 0..<(1 << 5) {
+                for bits in 0..<(1 << 6) {
                     for games in [0, 1, 7] {
                         for failed in [false, true] {
                             var facts = LauncherState.Facts(signingIn: bits & 1 != 0, connected: bits & 2 != 0, signedIn: bits & 4 != 0,
-                                                            clientMissing: bits & 8 != 0, name: bits & 16 != 0 ? "Jörg" : nil, games: games)
+                                                            clientMissing: bits & 8 != 0, macOnly: bits & 32 != 0, name: bits & 16 != 0 ? "Jörg" : nil, games: games)
                             if failed { facts.sync = failedSync() }
                             combinations += 1
                             rules(LauncherState(provider, facts: facts), facts: facts, language: language)
@@ -66,6 +66,8 @@ struct LauncherStatesMatrixTest {
             if case .signingIn = state.account {} else { check(false, "a sign-in under way goes first: \(name)") }
         }
         if case .signedIn = state.account { check(state.action == .manage, "signed in: Manage: \(name)") }
+        if case .macOnly = state.account { check(state.action == .setUp && facts.macOnly, "only Steam for Mac: the setup is offered: \(name)") }
+        if facts.macOnly, state.isSignedIn, !facts.sync.failed { check(state.action == .setUp, "… and never just Manage (issue 74): \(name)") }
         if case .noClient = state.account { check(state.action == .getClient, "no client: Get it: \(name)") }
     }
 
