@@ -57,6 +57,14 @@ struct GamePagesTest {
         let long = draw("Warhammer 40,000: Space Marine 2 – Anniversary Collector's Edition", chord: "LS + RS", width: 620, "seite-geoeffnet-lang")
         let asks = draw("Spirit of the North", permission: true, chord: "L3 + R3", "erlaubnis-pad")
         check(asks.height == pad.height && asks.width > mouse.width, "a permission at Epic, in one line as well: \(asks)")
+        // The real panel's view, not a drawing of the line: it was 0 × 0 there, and every drawing looked right (1.1.2027).
+        for (permission, chord) in [(false, nil), (false, "L3 + R3"), (true, "L3 + R3")] as [(Bool, String?)] {
+            let (view, size) = GamePageNote.line(game: "Cat Quest", permission: permission, chord: chord)
+            check(size.width > 200 && size.height > 40 && size.height < 80, "the line has a size on the screen: \(size)")
+            view.frame = NSRect(origin: .zero, size: size)
+            view.layoutSubtreeIfNeeded()
+            check(view.frame.size == size, "and keeps it in its panel: \(view.frame.size)")
+        }
         check(pad.width > mouse.width, "without a pad no buttons are named: \(pad) \(mouse)")
         check(pad.height == mouse.height, "one line either way: \(pad) \(mouse)")
         check(long.width <= 620 + 48 && long.height == pad.height, "a long name is cut, never wrapped: \(long)")
@@ -76,8 +84,8 @@ struct GamePagesTest {
               && model.contains("if showingPage {\n            stage.playerLeft()\n            return false"), "nor is the game fetched over a page the player asked for")
         check(GamePages.hidesBrowser(consoleMode: true, browserInFront: true) && !GamePages.hidesBrowser(consoleMode: false, browserInFront: true)
               && !GamePages.hidesBrowser(consoleMode: true, browserInFront: false), "only on the TV, and only a browser is hidden as the game comes back")
-        check(model.contains("hideBrowser(app)\n            guard await handFocus(to: pids, again: true)") && model.contains("if app.isHidden { app.unhide() }  // a browser"),
-              "before the game gets the front, and “Show page” brings it back")
+        check(model.components(separatedBy: "await handFocus(to: pids, again: true, from: ").count == 3 && model.contains("        hideBrowser(page)\n        InputRouter.hidePointerForGame()") && model.contains("if app.isHidden { app.unhide() }  // a browser"),
+              "with Nightforge in front, just before the game gets it; “Show page” brings it back")
         check(LibraryModel.handsOnAgain(front: 7, me: 7, playerActed: false) && !LibraryModel.handsOnAgain(front: 8, me: 7, playerActed: false)
               && !LibraryModel.handsOnAgain(front: nil, me: 7, playerActed: false) && !LibraryModel.handsOnAgain(front: 7, me: 7, playerActed: true),
               "the front goes on to the page once more only when it fell back to Nightforge by itself")

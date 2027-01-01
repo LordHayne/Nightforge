@@ -1602,8 +1602,7 @@ final class LibraryModel: ObservableObject {
             let pids = await Task.detached(priority: .userInitiated) {
                 Set(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
             }.value
-            hideBrowser(app)
-            guard await handFocus(to: pids, again: true) else {
+            guard await handFocus(to: pids, again: true, from: app) else {
                 GameLog.note("\(game.name) didn't come back from its page, the page stays in front")
                 return
             }
@@ -1611,7 +1610,8 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// Before the game gets the front from a page: GamePages.hidesBrowser.
+    /// As the game gets the front from a page: GamePages.hidesBrowser. Only once the browser isn't in front any more: hidden there,
+    /// macOS gives the front to the next app, and that lands after the game's (Chrome behind Safari, 1.1.2027).
     private func hideBrowser(_ app: NSRunningApplication?) {
         guard let app, !app.isHidden, GamePages.hidesBrowser(consoleMode: consoleMode, browserInFront: PurchaseWatch.isBrowser(app)) else { return }
         app.hide()
@@ -2852,8 +2852,7 @@ final class LibraryModel: ObservableObject {
                 break
             case .bringBack:
                 GameLog.note("Stage: fetching \(game.name) back (\(stage.tries)), \(name) in front")
-                hideBrowser(front.flatMap { NSRunningApplication(processIdentifier: $0) })
-                await handFocus(to: pids, again: true)
+                await handFocus(to: pids, again: true, from: front.flatMap { NSRunningApplication(processIdentifier: $0) })
             case .gaveUp:
                 GameLog.note("Stage: \(game.name) didn't come back, the player has the Dock, Switch to Game and the overlay")
             }
@@ -3377,13 +3376,14 @@ final class LibraryModel: ObservableObject {
     /// back when it becomes active, so a Windows game loses the front to Nightforge for a moment. Not
     /// Launch Services for that: Steam's Wine and the game's are the same app to it.
     @discardableResult
-    private func handFocus(to pids: Set<pid_t>, again: Bool = false) async -> Bool {
+    private func handFocus(to pids: Set<pid_t>, again: Bool = false, from page: NSRunningApplication? = nil) async -> Bool {
         guard let app = Self.gameApp(pids) else { return false }
         if app.isHidden { app.unhide() }  // Go to Nightforge hid it (leaveGame)
         if again, app.bundleIdentifier != Engine.gameBundleID, let url = app.bundleURL {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = true
             _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+            if app.isActive { hideBrowser(page) }
             return app.isActive
         }
         if app.isActive, !again { return true }
@@ -3413,6 +3413,7 @@ final class LibraryModel: ObservableObject {
                 }
             }
         }
+        hideBrowser(page)
         InputRouter.hidePointerForGame()
         NSApp.yieldActivation(to: app)
         // All its windows: with only the key one, Wine's full-screen window stayed under others.

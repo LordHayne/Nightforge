@@ -26,7 +26,7 @@ struct GamePages {
     static let limit = 3
     private(set) var fetched = 0
 
-    /// The player goes on with the game in console mode: the browser is hidden before the game gets the front. Left there it
+    /// The player goes on with the game in console mode: the browser is hidden as Nightforge hands the front on. Left there it
     /// took the front back twice while the game's window was still coming, five seconds of flicker with the desktop in
     /// between (Cat Quest on the TV, 1.1.2027). “Show page” and the Dock bring it back. At a desk it may stand beside the game.
     static func hidesBrowser(consoleMode: Bool, browserInFront: Bool) -> Bool { consoleMode && browserInFront }
@@ -61,16 +61,22 @@ enum GamePageNote {
         guard let screen = screen ?? NSScreen.main else { return }
         let panel = self.panel ?? GameHint.make()
         self.panel = panel
-        let host = NSHostingView(rootView: GamePageLine(game: game, permission: permission, chord: pad.map { LaunchTip.chord($0.layout) })
-            .modifier(AccessibilityFromSettings()))
-        host.sizingOptions = []
-        let fits = host.fittingSize
+        let (host, fits) = line(game: game, permission: permission, chord: pad.map { LaunchTip.chord($0.layout) })
         let size = NSSize(width: min(fits.width, screen.frame.width * 0.9), height: fits.height)
         panel.contentView = host
         panel.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.minY + screen.frame.height * 0.06,
                               width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
         hide(after: permission ? permissionSeconds : seconds)
+    }
+
+    /// The line as the panel holds it, and its size. Measured before the view gives up its own size: asked afterwards it was
+    /// 0 × 0, a panel that counted as shown and that nobody ever saw (from the first build on to 1.1.2027).
+    static func line(game: String, permission: Bool, chord: String?) -> (NSView, NSSize) {
+        let host = NSHostingView(rootView: GamePageLine(game: game, permission: permission, chord: chord).modifier(AccessibilityFromSettings()))
+        let fits = host.fittingSize
+        host.sizingOptions = []
+        return (host, fits)
     }
 
     static func hide() {

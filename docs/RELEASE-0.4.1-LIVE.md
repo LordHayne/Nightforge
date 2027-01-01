@@ -38,7 +38,8 @@ mit leerem Cache in 27 s, den Satz nach einer Minute gab es also nicht zu sehen.
 3. **Nach dem Spielen:** nur die Zeile unten, kein „Wie lief es?“.
 4. **Bibliothek:** von „Alle Spiele“ nach rechts direkt zu „Alle Stores“.
 
-**Ergebnis, 1.1. um 16 Uhr:** 3 und 4 bestanden, Vollbild bei Cat Quest auch. Offen: Dishonored 2 ging im Spiel auf 1080p (es verlangt 120 Hz), und beim Zurück von der Seite flackerte es. Beides behoben, noch einmal ansehen.
+**Ergebnis, 1.1. um 16 Uhr:** 3 und 4 bestanden, Vollbild bei Cat Quest auch. Offen: Dishonored 2 ging im Spiel auf 1080p (es verlangt 120 Hz), und beim Zurück von der Seite flackerte es. Beides behoben. Dishonored 2 blieb danach im Spieletest auf 4K.
+Die Zeile mit der Erlaubnis bei Epic war unsichtbar (0 × 0 Punkte), auch behoben. Noch einmal ansehen: Zeile und Rückkehr bei Cat Quest.
 
 ## C. Cloud-Spielstände mit den echten Stores (gut 30 Minuten, vor dem Release)
 
