@@ -279,11 +279,19 @@ final class PadFocus: ObservableObject {
         return beyond.filter { PadRules.sameRow($0.frame, first.frame) }
     }
 
-    /// The nearest control from `current` in that direction; straying sideways costs more than distance.
+    /// The nearest control from `current` in that direction; straying sideways costs more than distance. Left and right stay in
+    /// their own row while it goes on, however far its next control is, and never lead into the top bar or out of it: in the
+    /// library on the TV, right from "All games" went up to "Library" and from there on, before the chips at the row's other
+    /// end (the user, 1.1.2027). Up is up.
     private func nearest(from current: (id: String, item: Item, frame: CGRect), among all: [(id: String, item: Item, frame: CGRect)],
                          dx: Int, dy: Int) -> String? {
         let from = current.frame
-        let best = all.filter { $0.id != current.id }.compactMap { other -> (String, CGFloat)? in
+        var others = all.filter { $0.id != current.id }
+        if dx != 0 {
+            let row = others.filter { PadRules.sameRow($0.frame, from) && ($0.frame.midX - from.midX) * CGFloat(dx) > 4 }
+            others = row.isEmpty ? others.filter { ($0.item.zone == .top) == (current.item.zone == .top) } : row
+        }
+        let best = others.compactMap { other -> (String, CGFloat)? in
             let along: CGFloat, across: CGFloat
             if dx != 0 {
                 along = (other.frame.midX - from.midX) * CGFloat(dx)

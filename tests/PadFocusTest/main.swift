@@ -103,6 +103,30 @@ struct PadFocusTest {
         listener.cancel()
         focus.clear()
 
+        // Console mode's library on a TV: the bar with its pages over the shelves, the chips at the other end of the shelves' row.
+        // Right goes along the row to its end and never up into the bar (the user, 1.1.2027); up does.
+        let library = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1_920, height: 1_080), styleMask: [.borderless], backing: .buffered, defer: false)
+        for (id, x, y, width, zone) in [("bar.home", 200, 1_000, 120, PadZone.top), ("bar.library", 340, 1_000, 150, .top), ("bar.power", 1_800, 1_000, 48, .top),
+                                        ("shelf.installed", 80, 910, 160, nil), ("shelf.all", 260, 906, 150, nil),
+                                        ("chip.store", 1_300, 912, 160, nil), ("chip.sort", 1_480, 912, 190, nil), ("chip.filter", 1_690, 912, 110, nil)] as [(String, CGFloat, CGFloat, CGFloat, PadZone?)] {
+            let view = NSView(frame: NSRect(x: x, y: y, width: width, height: 40))
+            library.contentView!.addSubview(view)
+            views.append(view)
+            focus.register(id, .init(view: view, enabled: true, activate: {}, zone: zone))
+        }
+        func along(_ dx: Int, from start: String) -> [String] {
+            focus.focus(start)
+            var way: [String] = []
+            while way.count < 9, focus.move(dx: dx, dy: 0, in: library, follows: false), let id = focus.focused { way.append(id) }
+            return way
+        }
+        check(along(1, from: "shelf.installed") == ["shelf.all", "chip.store", "chip.sort", "chip.filter"], "right stays in the row: \(along(1, from: "shelf.installed"))")
+        check(along(-1, from: "chip.filter") == ["chip.sort", "chip.store", "shelf.all", "shelf.installed"], "… and left: \(along(-1, from: "chip.filter"))")
+        check(along(1, from: "bar.home") == ["bar.library", "bar.power"], "the bar's own row likewise: \(along(1, from: "bar.home"))")
+        focus.focus("shelf.all")
+        check(focus.move(dx: 0, dy: -1, in: library, follows: false) && focus.focused == "bar.home", "up goes up, to the nearest page: \(focus.focused ?? "nil")")
+        focus.clear()
+
         // A dialog: the highlight starts on its default answer (Keep), not on the × at the top.
         let dialog = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 240), styleMask: [.titled], backing: .buffered, defer: false)
         add("dialog.close", NSRect(x: 400, y: 190, width: 32, height: 32), in: dialog)
