@@ -41,8 +41,10 @@ run() {
   else [ "$lines" = "$wanted" ] || { echo "✗ $what: $lines log lines, expected $wanted"; failed=1; }; fi
 }
 permit() { printf '%s\nC:\\Games\\Test Game\n' "$1" > "$FOLDER/play-permit"; }
-HELPED="signal heard, waits asked again, other waits left alone, handlers 0, sums right"
-UNTOUCHED="signal lost, waits left alone, other waits left alone, handlers 0, sums right"
+# What the probe has without the library: GitHub's machines hand on a signal they ignore (1.1.2027), and that is none of ours.
+SIGNALS="$("$WORK/probe" signals)"
+HELPED="signal heard, waits asked again, other waits left alone, handlers $SIGNALS, sums right"
+UNTOUCHED="signal lost, waits left alone, other waits left alone, handlers $SIGNALS, sums right"
 
 rm -f "$FOLDER/play-permit"
 run "no permit (a game with an anti-cheat)" "$UNTOUCHED" 0 "$GAME" pause

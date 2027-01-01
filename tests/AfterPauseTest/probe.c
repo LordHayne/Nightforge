@@ -118,13 +118,26 @@ static void *coming_and_going(void *argument)
     return NULL;
 }
 
+// Signals that aren't at macOS's default, SIGUSR1 (the probe's own) aside. One that the parent ignores is among them: that is
+// handed on to every program it starts.
+static int changed_signals(void)
+{
+    struct sigaction now;
+    int changed = 0;
+    for (int i = 1; i < NSIG; i++)
+        if (i != SIGUSR1 && !sigaction(i, NULL, &now) && now.sa_handler != SIG_DFL) changed++;
+    return changed;
+}
+
 int main(int argc, char **argv)
 {
+    // How many there are before the library: run.sh asks without it.
+    if (argc > 1 && !strcmp(argv[1], "signals")) return printf("%d\n", changed_signals()) < 0;
     const char *what = argc > 1 ? argv[1] : "";
     int times = argc > 2 ? atoi(argv[2]) : 1, pauses = !strcmp(what, "pause"), often = !strcmp(what, "often");
     pid_t child, self = getpid();
     pthread_t threads[WAITERS], workers[WORKERS], other, draws, spawner;
-    struct sigaction action = {0}, now;
+    struct sigaction action = {0};
     int handlers;
 
     words = mmap(NULL, 16384, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
@@ -159,9 +172,7 @@ int main(int argc, char **argv)
     if (often) for (int i = 0; i < WORKERS; i++) pthread_join(workers[i], NULL);
     if (often) pthread_join(spawner, NULL);
 
-    handlers = 0;
-    for (int i = 1; i < NSIG; i++)
-        if (i != SIGUSR1 && !sigaction(i, NULL, &now) && now.sa_handler != SIG_DFL) handlers++;
+    handlers = changed_signals();
     printf("signal %s, waits %s, other waits %s, handlers %d, sums %s\n", atomic_load(&heard) ? "heard" : "lost",
            atomic_load(&interrupted) >= WAITERS ? "asked again" : atomic_load(&interrupted) ? "some asked again" : "left alone",
            atomic_load(&others_interrupted) ? "woken" : "left alone", handlers, torn ? "WRONG" : "right");
