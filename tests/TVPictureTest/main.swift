@@ -396,8 +396,10 @@ struct TVPictureTest {
         check(late.now == uhd60 && late.sets == [uhd60, uhd60], "a moment after the game: seen with the second look (\(late.now.name))")
 
         tv = await begin()
+        await end(tv)
         tv.now = hd
         TVPicture.gameBegins()  // the player's own by the time the next game begins
+        tv.playing = true
         await end(tv)
         check(tv.now == hd && tv.sets == [uhd60], "chosen in System Settings before the game: it stays")
 
@@ -412,6 +414,45 @@ struct TVPictureTest {
         TVPicture.gameEnded()  // "Restart Game": the next one plays already
         await afterTheChange()
         check(tv.now == hd && tv.sets == [uhd60], "not under a game that runs")
+        TVPicture.gameBegins()
+        await end(tv)
+        check(tv.now == uhd60 && tv.sets == [uhd60, uhd60], "but after the one it was started again for (\(tv.now.name))")
+
+        tv = await begin()
+        tv.now = hd
+        TVPicture.gameBegins()  // "Restart Game", or another way after a start that failed: no end in between
+        await end(tv)
+        check(tv.now == uhd60 && tv.sets == [uhd60, uhd60], "what the first run left isn't the player's choice (\(tv.now.name))")
+
+        // The next game starts within the moment the end takes.
+        tv = await begin()
+        let next = tv
+        next.now = plain720
+        next.playing = false
+        next.onWait = {
+            next.onWait = nil
+            next.now = hd
+            TVPicture.gameBegins()
+            next.playing = true
+        }
+        TVPicture.gameEnded()
+        await afterTheChange()
+        check(next.now == hd && next.sets == [uhd60], "a start right after an end: nothing under it")
+        await end(next)
+        check(next.now == uhd60 && next.sets == [uhd60, uhd60], "… and after it 4K again (\(next.now.name))")
+
+        // Nightforge came back as the window went, the last process a minute later.
+        tv = await begin()
+        await end(tv)
+        tv.now = hd
+        TVPicture.restEnded()
+        await afterTheChange()
+        check(tv.now == uhd60 && tv.sets == [uhd60, uhd60], "the rest of a game ended in the background (\(tv.now.name))")
+        tv.now = hd
+        TVPicture.restEnded()
+        TVPicture.gameEnded()
+        await afterTheChange()
+        check(tv.now == hd && tv.sets == [uhd60, uhd60], "once per game: what comes later is the player's")
         TVPicture.newStart()
     }
 

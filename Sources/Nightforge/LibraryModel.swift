@@ -1477,7 +1477,10 @@ final class LibraryModel: ObservableObject {
         }
         if judged { return }
         // Nightforge came back already, the player is elsewhere in it by now.
-        if unseen { return reload(quiet: true) }
+        if unseen {
+            TVPicture.restEnded()
+            return reload(quiet: true)
+        }
         // An end like any other while the start still judges (the player quit, it showed a picture):
         // Nightforge comes back from here, the start's end adds nothing.
         if let id = judging?.id, ended.contains(id) { judging = nil }
@@ -1556,6 +1559,9 @@ final class LibraryModel: ObservableObject {
     /// Console mode: the page the game wanted to open (PageCatch), and whether the line about it waits for the curtain.
     private var keptPage: URL?
     private var keptPageUnsaid = false
+    /// The player asked for the page and it's on its way to the front. The stage still sees the game there meanwhile and takes the
+    /// player for back: a browser that came only then was sent away again, as one that pushes in.
+    private var showingPage = false
     private var pageFetch: Task<Void, Never>?
     private var pageFetchedAt = Date.distantPast
     /// The game is being brought back from a page of its own, or was a moment ago: the curtain stays down for it.
@@ -1564,6 +1570,10 @@ final class LibraryModel: ObservableObject {
     /// A browser came to the front. True when that's a page the running game opened, and the game is on its way back.
     @discardableResult
     private func browserCame(_ app: NSRunningApplication?) -> Bool {
+        if showingPage {
+            stage.playerLeft()
+            return false
+        }
         if fetchingFromPage { return true }
         guard let app, let game = allGames.first(where: { running[$0.id] != nil }) else { return false }
         let ending = GameBackdrop.isReturning || comingBackSince != nil || pictureWentAt != nil || onlyEndingUnseen
@@ -1622,7 +1632,9 @@ final class LibraryModel: ObservableObject {
     private func openKeptPage(_ page: URL) {
         curtainWatch?.cancel()
         stage.playerLeft()
+        showingPage = true
         Task {
+            defer { showingPage = false }
             // Only once a browser has it: a page that didn't open waits in the menu as before.
             guard let app = try? await NSWorkspace.shared.open(page, configuration: NSWorkspace.OpenConfiguration()) else {
                 GameLog.note("The page the game wanted to open found no browser: it waits on")
@@ -1630,6 +1642,7 @@ final class LibraryModel: ObservableObject {
             }
             if keptPage == page { keptPage = nil }
             await giveFront(to: app, opened: true)
+            stage.playerLeft()
             let front = NSWorkspace.shared.frontmostApplication
             GameLog.note("The page the game wanted to open is shown, \(front?.localizedName ?? "nobody") in front")
         }
@@ -1645,7 +1658,12 @@ final class LibraryModel: ObservableObject {
         curtainWatch?.cancel()
         stage.playerLeft()
         GameLog.note("The page the game opened comes to the front, in \(app.localizedName ?? "the browser")")
-        Task { await giveFront(to: app) }
+        showingPage = true
+        Task {
+            await giveFront(to: app)
+            stage.playerLeft()
+            showingPage = false
+        }
     }
 
     /// `page`: the page the player comes back to, set already. `then`: once the curtain is gone.

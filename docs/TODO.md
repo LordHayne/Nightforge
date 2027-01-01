@@ -90,6 +90,9 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
       nicht gesehen (Cat Quest öffnet noch eine). Später: die Erlaubnis vor dem Start holen, auf Nightforges eigener Seite, falls Epic sie vorab verrät.
 - [ ] (ansehen) **„Seite zeigen“ im Spielmenü:** Die Seite ging auf und lag gleich darauf unter Nightforge. Der Browser war schon vorn, Nightforge holte sich für die Übergabe trotzdem selbst nach vorn, und das kam zu spät an. Jetzt bleibt
       Nightforge im Hintergrund, wenn der Browser vorn steht, und gibt einmal weiter, falls es doch von selbst nach vorn kommt (`giveFront`). Am Fernseher mit Cat Quest ansehen.
+- [x] Gegenlesen vor dem letzten Bau: 4K kommt auch nach „Spiel neu starten“, nach einem zweiten Grafikweg und nach einem Spiel zurück, dessen letzter Prozess erst später endet. Eine Seite, die der Spieler geöffnet hat, holt das Spiel nicht mehr weg.
+- [ ] (später) Aus demselben Gegenlesen: Scheitert das Hochladen eines Spielstands erst nach 90 s oder nach dem Schließen von „Willkommen zurück“, steht das nirgends mehr. Ein Fernseher mit 120 Hz fällt auf 1080p, wenn das Spiel 1080p mit 60 Hz will.
+      Wählt jemand beim ersten Start eines Unity-Spiels ein Fenster in Bildschirmgröße, wird daraus beim zweiten Start einmal Vollbild.
 - [x] Das Protokoll nannte bei GOG-Spielen Epics Cloud. Auf dem Ladebildschirm stand es richtig.
 - [x] DXMT 0.81 bleibt draußen: In einem von zwei Starts blieb Just Cause 4 nach „Fortfahren“ stehen. Aufnahme in den Arbeitsnotizen, weiter mit 0.5.
 - [x] Block B 1 bis 3 und Block C bestanden. Cat Quest und Dishonored 2 haben dabei keinen Spielstand verloren.
