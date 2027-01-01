@@ -206,9 +206,9 @@ int main(int argc, char **argv) {
           && nightforge_pace_permitted("1", NULL, game) == -1 && nightforge_pace_permitted("1", permit, NULL) == -1
           && nightforge_pace_permitted("1", "0\nC:\\Games\\X\n", "C:\\Games\\Y\\y.exe") == -1
           && nightforge_pace_permitted("1", "x\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == -1
-          && nightforge_pace_permitted("1", "1001\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == -1,
-          "no marker, no permit, no program, another game, not a number, past 1000: not let in");
-    check(nightforge_pace_limit("1", "1001\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "past 1000: nothing");
+          && nightforge_pace_permitted("1", "4096\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == -1,
+          "no marker, no permit, no program, another game, not a number, past 4095: not let in");
+    check(nightforge_pace_limit("1", "4096\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "past 4095: nothing");
     check(nightforge_pace_limit("1", "60x\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "not a number: nothing");
     check(nightforge_pace_limit("1", "60 C:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "a permit in another shape: nothing");
     check(nightforge_pace_limit("1", "99999999999999999999\nC:\\Games\\X\n", "C:\\Games\\X\\x.exe") == 0, "a huge number: nothing");

@@ -21,7 +21,12 @@ same "a game's own full screen keeps 4K, and leaves it as it was" "$("$WORK/shar
 it asks for 720p: 1280, 1 set, 0 put back
 ... then 1080p: 3840, 2 set, 0 put back
 ... and leaves it: 3840, 2 set, 0 put back
-1080p at another rate: 1920, 1 set, 0 put back
+1080p at a faster rate: 3840, 0 set, 0 put back
+... and leaves it: 3840, 0 set, 0 put back
+the player wants every frame: 1920, 1 set, 0 put back
+... and the game leaves it: 3840, 2 set, 0 put back
+... and it asks for no faster one: 3840, 0 set, 0 put back
+4K at 120 Hz, the game asks for 60: 3840, 0 set, 0 put back
 a TV at 1080p: 1920, 2 set, 0 put back
 the way back refused: 1920, 2 set, 1 put back
 no permit: 1920, 1 set, 0 put back

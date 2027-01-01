@@ -155,6 +155,11 @@ struct D3DMetalPaceTest {
         let own = TestDefaults.suite("play-permit")
         check(PlayPermit.allows(retina: false, defaults: own) == [.display, .direct, .memory, .resume, .sharp],
               "without a word of the player's: the display, Direct, the memory put right and the waits woken after a pause, no measuring")
+        check(PlayPermit.allows(retina: false, everyFrame: true, defaults: own) == [.display, .direct, .memory, .resume, .sharp, .rate],
+              "a player who wants every frame: a faster picture goes before a sharp one")
+        check(!PlayPermit.wantsEveryFrame(limit: nil, refreshRate: 60) && !PlayPermit.wantsEveryFrame(limit: 60, refreshRate: 60)
+              && PlayPermit.wantsEveryFrame(limit: 0, refreshRate: 60) && PlayPermit.wantsEveryFrame(limit: 120, refreshRate: 60),
+              "every frame: no limit or one past the screen's rate, and only by the player's own choice")
         own.set(false, forKey: PlayPermit.blueFirstKey)
         check(PlayPermit.allows(retina: false, defaults: own) == [.display, .memory, .resume, .sharp], "the way out takes Direct away and nothing else")
         own.set(false, forKey: PlayPermit.memoryKey)
@@ -174,6 +179,8 @@ struct D3DMetalPaceTest {
         let window = permits.appendingPathComponent(PlayPermit.name)
         PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(retina: false, defaults: own), file: window)
         check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("433\n") == true, "all five reach the library as its numbers say")
+        PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(retina: false, everyFrame: true, defaults: own), file: window)
+        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("945\n") == true, "… and the sixth, past a thousand's room")
         PlayPermit.prepare(installDir: permits, handsOff: true, allows: PlayPermit.allows(retina: false, defaults: own), file: window)
         check(!FileManager.default.fileExists(atPath: window.path), "an anti-cheat: no permit, so nothing in its process")
         // The permit doesn't outlast the play: `clear` takes this file away and nothing else beside it.

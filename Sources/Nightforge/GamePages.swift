@@ -26,6 +26,11 @@ struct GamePages {
     static let limit = 3
     private(set) var fetched = 0
 
+    /// The player goes on with the game in console mode: the browser is hidden before the game gets the front. Left there it
+    /// took the front back twice while the game's window was still coming, five seconds of flicker with the desktop in
+    /// between (Cat Quest on the TV, 1.1.2027). “Show page” and the Dock bring it back. At a desk it may stand beside the game.
+    static func hidesBrowser(consoleMode: Bool, browserInFront: Bool) -> Bool { consoleMode && browserInFront }
+
     /// A browser came to the front. `later`: the curtain has the start, the line comes once it has sunk.
     mutating func browserCame(_ look: Look) -> Step {
         guard !look.ending, !look.left, !look.handsOff, !look.playerActed else { return .leave }

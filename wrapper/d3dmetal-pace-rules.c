@@ -8,13 +8,13 @@
 #include <xlocale.h>
 #include "d3dmetal-pace.h"
 
-/// 0…1000, -1 for anything else.
+/// 0…4095 (the play permit's number has twelve bits' room), -1 for anything else.
 static int parseLimit(const char *text, const char **end) {
     if (!text || !isdigit((unsigned char)*text)) return -1;
     long value = 0;
-    while (isdigit((unsigned char)*text) && value <= 1000) value = value * 10 + (*text++ - '0');
+    while (isdigit((unsigned char)*text) && value <= 4095) value = value * 10 + (*text++ - '0');
     *end = text;
-    return value <= 1000 ? (int)value : -1;
+    return value <= 4095 ? (int)value : -1;
 }
 
 static char folded(char c) { return c == '/' ? '\\' : (char)tolower((unsigned char)c); }

@@ -14,6 +14,7 @@
 #define NIGHTFORGE_PLAY_MEMORY 32  // D3DMetal's word on the graphics memory put right (d3dmetal-memory.m)
 #define NIGHTFORGE_PLAY_RESUME 128  // the waits a pause left asleep, woken once the game runs on (after-pause.c)
 #define NIGHTFORGE_PLAY_SHARP 256  // a full screen of the game's own keeps the screen's sharp picture (sharp-picture.c)
+#define NIGHTFORGE_PLAY_RATE 512   // … but not before a faster one: the player wants every frame
 
 // What the permit file allows the program this process runs, 0 for nothing: no file (a game with an anti-cheat or a
 // cheat protection of its own never gets one), another game's folder, or a process Wine hasn't named yet. The file is

@@ -74,6 +74,10 @@ struct GamePagesTest {
         check(model.contains("await giveFront(to: app, opened: true)"), "a page macOS has opened in front is left there")
         check(model.components(separatedBy: "showingPage = true").count == 3 && model.components(separatedBy: "showingPage = false").count == 4
               && model.contains("if showingPage {\n            stage.playerLeft()\n            return false"), "nor is the game fetched over a page the player asked for")
+        check(GamePages.hidesBrowser(consoleMode: true, browserInFront: true) && !GamePages.hidesBrowser(consoleMode: false, browserInFront: true)
+              && !GamePages.hidesBrowser(consoleMode: true, browserInFront: false), "only on the TV, and only a browser is hidden as the game comes back")
+        check(model.contains("hideBrowser(app)\n            guard await handFocus(to: pids, again: true)") && model.contains("if app.isHidden { app.unhide() }  // a browser"),
+              "before the game gets the front, and “Show page” brings it back")
         check(LibraryModel.handsOnAgain(front: 7, me: 7, playerActed: false) && !LibraryModel.handsOnAgain(front: 8, me: 7, playerActed: false)
               && !LibraryModel.handsOnAgain(front: nil, me: 7, playerActed: false) && !LibraryModel.handsOnAgain(front: 7, me: 7, playerActed: true),
               "the front goes on to the page once more only when it fell back to Nightforge by itself")

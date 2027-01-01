@@ -4,7 +4,7 @@
 
 typedef struct { size_t width, height, pixelWidth, pixelHeight; double hz; } Played;
 static Played plain = {1920, 1080, 1920, 1080, 60}, sharp = {1920, 1080, 3840, 2160, 60}, small = {1280, 720, 1280, 720, 60},
-              plainFast = {1920, 1080, 1920, 1080, 120};
+              plainFast = {1920, 1080, 1920, 1080, 120}, sharpFast = {1920, 1080, 3840, 2160, 120};
 static Played *screen, *own = &plain;
 static int sets, restores, refuses, allowed;
 
@@ -43,7 +43,12 @@ int main(void) {
     begin(&sharp, NIGHTFORGE_PLAY_SHARP); ask(&small); end("it asks for 720p");
     ask(&plain); end("... then 1080p");
     restoreSettings(); end("... and leaves it");
-    begin(&sharp, NIGHTFORGE_PLAY_SHARP); ask(&plainFast); end("1080p at another rate");
+    begin(&sharp, NIGHTFORGE_PLAY_SHARP); ask(&plainFast); end("1080p at a faster rate");
+    restoreSettings(); end("... and leaves it");
+    begin(&sharp, NIGHTFORGE_PLAY_SHARP | NIGHTFORGE_PLAY_RATE); ask(&plainFast); end("the player wants every frame");
+    restoreSettings(); end("... and the game leaves it");
+    begin(&sharp, NIGHTFORGE_PLAY_SHARP | NIGHTFORGE_PLAY_RATE); ask(&plain); end("... and it asks for no faster one");
+    begin(&sharpFast, NIGHTFORGE_PLAY_SHARP); ask(&plain); end("4K at 120 Hz, the game asks for 60");
     begin(&plain, NIGHTFORGE_PLAY_SHARP); ask(&small); restoreSettings(); end("a TV at 1080p");
     begin(&sharp, NIGHTFORGE_PLAY_SHARP); ask(&small); refuses = 1; restoreSettings(); end("the way back refused");
     begin(&sharp, 0); ask(&plain); end("no permit"); restoreSettings(); end("... as Wine does it");

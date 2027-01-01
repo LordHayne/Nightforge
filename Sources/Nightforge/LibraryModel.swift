@@ -1602,6 +1602,7 @@ final class LibraryModel: ObservableObject {
             let pids = await Task.detached(priority: .userInitiated) {
                 Set(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
             }.value
+            hideBrowser(app)
             guard await handFocus(to: pids, again: true) else {
                 GameLog.note("\(game.name) didn't come back from its page, the page stays in front")
                 return
@@ -1610,9 +1611,17 @@ final class LibraryModel: ObservableObject {
         }
     }
 
+    /// Before the game gets the front from a page: GamePages.hidesBrowser.
+    private func hideBrowser(_ app: NSRunningApplication?) {
+        guard let app, !app.isHidden, GamePages.hidesBrowser(consoleMode: consoleMode, browserInFront: PurchaseWatch.isBrowser(app)) else { return }
+        app.hide()
+        GameLog.note("\(app.localizedName ?? "The browser") is hidden while the game comes back (its page stays open)")
+    }
+
     private func sayPageOpened(by game: Game) {
         let permission = keptPage.map { PageCatch.asksPermission($0, of: game.provider) } ?? false
         GamePageNote.show(game: game.name, permission: permission, pad: controllerConnected && InputRouter.padUsedLast ? padSymbols : nil, on: GameDisplay.gameScreen)
+        GameLog.note("The line about \(game.name)'s page shows (\(permission ? "Epic's permission" : "a page")), at \(GameLog.clock())")
     }
 
     /// Console mode, from the game's first picture on: its pages wait in the in-game menu.
@@ -2843,6 +2852,7 @@ final class LibraryModel: ObservableObject {
                 break
             case .bringBack:
                 GameLog.note("Stage: fetching \(game.name) back (\(stage.tries)), \(name) in front")
+                hideBrowser(front.flatMap { NSRunningApplication(processIdentifier: $0) })
                 await handFocus(to: pids, again: true)
             case .gaveUp:
                 GameLog.note("Stage: \(game.name) didn't come back, the player has the Dock, Switch to Game and the overlay")
@@ -3432,6 +3442,7 @@ final class LibraryModel: ObservableObject {
     private func giveFront(to app: NSRunningApplication, opened: Bool = false) async {
         func front() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         let wanted = app.processIdentifier
+        if app.isHidden { app.unhide() }  // a browser the game came back from (hideBrowser)
         if opened {
             for _ in 0..<20 where front() != wanted { try? await Task.sleep(for: .milliseconds(50)) }
         }
@@ -6761,11 +6772,12 @@ final class LibraryModel: ObservableObject {
                 // The limit is said nowhere else, so every start writes the permit or takes it away.
                 if game.bottle.isBuiltIn {
                     let installDir = game.installDir, d3dMetal = layer == .d3dmetal
+                    let everyFrame = PlayPermit.wantsEveryFrame(limit: options.frameLimit, refreshRate: refreshRate)
                     await Engine.offMain {
                         D3DMetalPace.prepare(limit: frameLimit, installDir: installDir, handsOff: handsOff, d3dMetal: d3dMetal)
                         // … and for what the library does in the game's window, on every way (the display switched live).
                         let retina = viaSteam ? Engine.retinaModeForStart : Engine.retinaModeApplied
-                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff, allows: PlayPermit.allows(retina: retina))
+                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff, allows: PlayPermit.allows(retina: retina, everyFrame: everyFrame))
                     }
                 }
                 raiseCurtain(for: game)

@@ -10,7 +10,8 @@ typedef struct {
     double hz;
 } nightforge_picture;
 
-// The screen shows what the game asks for already, only sharper: as large, as fast, with more pixels.
-int nightforge_is_sharper(nightforge_picture now, nightforge_picture asked);
+// The screen shows what the game asks for already, only sharper: as large, with more pixels. `rate_first`: not where the game
+// asks for a faster one.
+int nightforge_is_sharper(nightforge_picture now, nightforge_picture asked, int rate_first);
 
 #endif

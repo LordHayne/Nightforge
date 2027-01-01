@@ -22,6 +22,8 @@ enum PlayPermit {
         static let resume = Allows(rawValue: 128)
         /// A full screen of the game's own keeps the screen's sharp picture (wrapper/sharp-picture.c).
         static let sharp = Allows(rawValue: 256)
+        /// … but a faster picture goes before it: the player wants every frame.
+        static let rate = Allows(rawValue: 512)
     }
 
     static let name = "play-permit"
@@ -56,12 +58,13 @@ enum PlayPermit {
     #endif
 
     /// `retina`: Wine's Retina mode for the start. There a game's 1920 × 1080 is a quarter of the 4K page, not the same size.
-    static func allows(retina: Bool, defaults: UserDefaults = .standard) -> Allows {
+    /// `everyFrame`: the player's own choice is no limit, or one past the screen's rate (`wantsEveryFrame`).
+    static func allows(retina: Bool, everyFrame: Bool = false, defaults: UserDefaults = .standard) -> Allows {
         var allows: Allows = .display
         if defaults.object(forKey: blueFirstKey) as? Bool ?? true { allows.insert(.direct) }
         if defaults.object(forKey: memoryKey) as? Bool ?? true { allows.insert(.memory) }
         if defaults.object(forKey: resumeKey) as? Bool ?? true { allows.insert(.resume) }
-        if !retina, defaults.object(forKey: sharpKey) as? Bool ?? true { allows.insert(.sharp) }
+        if !retina, defaults.object(forKey: sharpKey) as? Bool ?? true { allows.formUnion(everyFrame ? [.sharp, .rate] : .sharp) }
         if defaults.bool(forKey: clearKey) { allows.insert(.clear) }
         #if !NIGHTFORGE_RELEASE
         if defaults.bool(forKey: framesKey) { allows.insert(.frames) }
@@ -69,6 +72,10 @@ enum PlayPermit {
         #endif
         return allows
     }
+
+    /// `limit`: the one the player chose, 0 for none, nil where Nightforge chooses. It goes by the screen's rate at the start, so
+    /// a faster picture would bring such a game nothing.
+    static func wantsEveryFrame(limit: Int?, refreshRate: Int) -> Bool { limit.map { $0 == 0 || $0 > refreshRate } ?? false }
 
     /// Before every start of a Windows game in Nightforge's prefix: the permit for this one, or none.
     static func prepare(installDir: URL, handsOff: Bool, allows: Allows, file: URL = permitFile) {
