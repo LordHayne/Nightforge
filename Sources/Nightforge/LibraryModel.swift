@@ -822,8 +822,8 @@ final class LibraryModel: ObservableObject {
         }
     }
 
-    /// Epic's and GOG's cloud saves after a session: how the upload is going (Welcome back sheet).
-    @Published private(set) var storeSaves: [GameID: CloudSaves.State] = [:]
+    /// Epic's and GOG's cloud saves after a session: how the upload is going (`followSave`). Set from here only, and by tests.
+    @Published var storeSaves: [GameID: CloudSaves.State] = [:]
 
     /// After an Epic game: its save goes up to Epic, and its play time is kept.
     private func afterEpicSession(_ game: Game, minutes: Int) {
@@ -1305,8 +1305,12 @@ final class LibraryModel: ObservableObject {
     private var startLimits: [GameID: (limit: Int, handsOff: Bool)] = [:]
     /// What each Windows game in Nightforge's Wine had of the performance HUD at its last start (HUDSwitch.Start).
     private var hudStarts: [GameID: HUDSwitch.Start] = [:]
-    /// The "Welcome back" sheet after a real session (a minute or more).
+    /// The "Welcome back" sheet after a real session (a minute or more) that leaves something to ask (AfterPlay).
     @Published var sessionSummary: SessionSummary?
+    /// What the last session leaves to say: the look at how it went, then the line and its save.
+    var afterPlay: Task<Void, Never>?
+    /// "Rate …" in a game's menu: "How did it run?" on its own.
+    @Published var ratingGame: Game?
     private var goneFor = 0
     private var batteryLooked = Date.distantPast
     private var goneSince = Date.distantPast
@@ -1461,7 +1465,7 @@ final class LibraryModel: ObservableObject {
             }
             if GameTest.measuresPlay() { Task { await PlayMeasureNote.ended(game: game.name) } }  // the measuring run's line
             return minutes >= 1 ? SessionSummary(game: game, minutes: minutes, totalBefore: start.totalBefore,
-                                                 endedAt: endedAt, way: game.platform == .mac ? "mac" : waysUsed[game.gameID]) : nil
+                                                 startedAt: start.date, endedAt: endedAt, way: wayUsed(game)) : nil
         }
         // "Restart Game" (the overlay): its start follows here, under the same curtain. Coming back first
         // took that curtain away and laid "Welcome back" over the new start.
@@ -1479,10 +1483,15 @@ final class LibraryModel: ObservableObject {
         if let id = judging?.id, ended.contains(id) { judging = nil }
         // Back on the game's page, as from a console's game.
         if let game = endedGames.first(where: { $0.inLibrary }), reveal(game), !route.isDetail { openDetail() }
-        // "Welcome back" once the curtain is gone, not under it while the Spaces change.
-        let summary = sessions.max { $0.minutes < $1.minutes }
-        comeBack(to: route) { [weak self] in self?.sessionSummary = summary }
+        // What it leaves to say once the curtain is gone, not under it while the Spaces change. The look for a crash
+        // report is done meanwhile.
+        guard let summary = sessions.max(by: { $0.minutes < $1.minutes }) else { return comeBack(to: route) }
+        let question = Task { await AfterPlay.question(after: summary) }
+        comeBack(to: route) { [weak self] in self?.sayAfterPlay(summary, question: question) }
     }
+
+    /// The way a game ran in when it was last started here (`GameRating.way`), nil when that was before Nightforge opened.
+    func wayUsed(_ game: Game) -> String? { game.platform == .mac ? "mac" : waysUsed[game.gameID] }
 
     /// The curtain came for a process that ended, before the look that finds out what that means.
     private var raisedForExit = false
@@ -4725,6 +4734,7 @@ final class LibraryModel: ObservableObject {
         rosettaQuestion = nil
         engineQuestion = nil
         sessionSummary = nil
+        ratingGame = nil
         failedLaunch = nil
         if saveChoice != nil { answerSaveChoice(takeNewer: false) }
         pendingDemoLicense = nil
@@ -4749,7 +4759,7 @@ final class LibraryModel: ObservableObject {
     var openSheets: [String] {
         let sheets: [(String, Bool)] = [("showingOptions", showingOptions), ("showingSettings", showingSettings), ("pendingSpace", pendingSpace != nil),
          ("pendingMove", pendingMove != nil), ("managedLauncher", managedLauncher != nil), ("showsBattleNetInstall", showsBattleNetInstall), ("macSetup", macSetup != nil),
-         ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("engineQuestion", engineQuestion != nil), ("sessionSummary", sessionSummary != nil), ("failedLaunch", failedLaunch != nil),
+         ("errorMessage", errorMessage != nil), ("rosettaQuestion", rosettaQuestion != nil), ("engineQuestion", engineQuestion != nil), ("sessionSummary", sessionSummary != nil), ("ratingGame", ratingGame != nil), ("failedLaunch", failedLaunch != nil),
          ("saveChoice", saveChoice != nil), ("pendingDemoLicense", pendingDemoLicense != nil), ("d3dMetalDialog", d3dMetalDialog != nil),
          ("pendingCloudGame", pendingCloudGame != nil), ("pendingUninstall", pendingUninstall != nil),
          ("pendingLeftoverRemoval", pendingLeftoverRemoval != nil), ("showsPowerMenu", showsPowerMenu),
@@ -6102,6 +6112,7 @@ final class LibraryModel: ObservableObject {
     /// A start begins: its number, and nothing left of the one before.
     private func beginLaunch(_ game: Game) -> Int {
         launchNumber += 1
+        endAfterPlay()
         launchSkipsUpdate = playerUpdates.takeGaveUp(game.gameID) != nil
         launchingID = game.id
         lookNow()

@@ -186,6 +186,12 @@ func isMetal(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 72 && c.g > 72 && c.
         let button = pixels.bounds(in: CGRect(x: 0, y: m(480) + slack, width: m(420), height: m(150)), isFrame)
         check(button.map { abs($0.minX - m.side) <= m(16) && $0.maxY <= m(110 + 484 + 14) + slack } == true,
               "\(screen.name): Play stands on the game's page where it stood on Home: \(String(describing: button))")
+
+        // Back from a session: the line at the bottom (AfterPlay), on this page.
+        let line = AfterPlay.line(minutes: 57, save: .synced)
+        Toasts.shared.show(line.played, note: line.save, stays: true)
+        _ = await page.picture("konsole-spiel-zeile-\(screen.name)")
+        Toasts.shared.dismiss()
         page.close()
     }
 }

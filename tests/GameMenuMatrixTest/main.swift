@@ -48,7 +48,7 @@ struct GameMenuMatrixTest {
 
     static func states() -> [GameMenu.State] {
         var all: [GameMenu.State] = []
-        for bits in 0..<(1 << 10) {
+        for bits in 0..<(1 << 11) {
             var state = GameMenu.State()
             state.running = bits & 1 != 0
             state.later = bits & 2 != 0
@@ -60,6 +60,7 @@ struct GameMenuMatrixTest {
             state.canMove = bits & 128 != 0
             state.canUninstall = bits & 256 != 0
             state.busy = bits & 512 != 0
+            state.canRate = bits & 1024 != 0
             all.append(state)
         }
         return all
@@ -92,6 +93,7 @@ struct GameMenuMatrixTest {
         if list.contains(.unpin) { check(state.pinned, "Unpin only what's pinned: \(name)") }
         check(!(list.contains(.addLater) && list.contains(.removeLater)), "Add or Remove from Play Later: \(list)")
         if list.contains(.move) { check(state.canMove, "Move only where it can: \(name)") }
+        check(list.contains(.rate) == state.canRate, "Rate only what has been played: \(name)")
         if game.install == .inStore {
             check(!list.contains(.hide) && !list.contains(.unhide), "a store hit isn't the player's to hide: \(list) – \(name)")
             check(!list.contains(.play) && !list.contains(.download), "a store hit isn't owned: \(list) – \(name)")
