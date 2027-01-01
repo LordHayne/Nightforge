@@ -13,11 +13,20 @@
 // 4K isn't among those, it holds for as long as Nightforge runs (TVPicture.swift). So where a game changed nothing nothing is
 // put back, and where it did the picture from before comes back instead.
 //
-// Only in a game with a permit (play-permit.h), never with an anti-cheat, and not in Wine's Retina mode: there 1920×1080 is a
+// And Wine's desktop keeps out of it. A game's full screen over, explorer.exe asks for the size Wine's session began with
+// (display_settings_restorer_thread in programs/explorer/desktop.c). Nightforge has its 4K back by then, so that's a change,
+// and as explorer.exe isn't in front Wine keeps it for the moment it is (latentDisplayModes in winemac.drv/cocoa_app.m).
+// That came minutes later, with console mode over: it took every screen for itself and left them black until Nightforge was quit (My Time
+// at Sandrock, 1.1.2027). On a Mac nothing is there for it to do: macOS ends a program's picture with the program.
+//
+// The rest only in a game with a permit (play-permit.h), never with an anti-cheat, and not in Wine's Retina mode: there 1920×1080 is a
 // quarter of the 4K page (PlayPermit.allows).
 #include <CoreGraphics/CoreGraphics.h>
+#include <crt_externs.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <string.h>
+#include <strings.h>
 #include "play-permit.h"
 #include "sharp-picture.h"
 
@@ -78,11 +87,26 @@ static void restoreSettings(void) {
     pthread_mutex_unlock(&lock);
 }
 
+int nightforge_is_desktop(const char *program) {
+    static const char name[] = "\\explorer.exe";
+    size_t length = program ? strlen(program) : 0, tail = sizeof name - 1;
+    return length >= tail && strcasecmp(program + length - tail, name) == 0;
+}
+
 #ifndef NIGHTFORGE_SHARP_PLAYED  // tests/GameWindowTest/sharp.c
+static CGError captureScreens(void) {
+    char **arguments = *_NSGetArgv();
+    if (!arguments || !nightforge_is_desktop(arguments[0])) return CGCaptureAllDisplays();
+    static int said = 0;
+    if (!said++) fprintf(stderr, "info:  [nightforge] Wine's desktop wanted the screens for itself: refused\n");
+    return kCGErrorFailure;
+}
+
 __attribute__((used)) static struct {
     const void *replacement, *original;
 } interpose_modes[] __attribute__((section("__DATA,__interpose"))) = {
     {(const void *)setMode, (const void *)CGDisplaySetDisplayMode},
     {(const void *)restoreSettings, (const void *)CGRestorePermanentDisplayConfiguration},
+    {(const void *)captureScreens, (const void *)CGCaptureAllDisplays},
 };
 #endif

@@ -34,7 +34,12 @@ static void begin(Played *at, int allows) { screen = at; sets = restores = refus
 static void end(const char *course) { printf("%s: %zu, %d set, %d put back\n", course, screen->pixelWidth, sets, restores); }
 static CGError ask(Played *mode) { return setMode(1, (CGDisplayModeRef)mode, NULL); }
 
-int main(void) {
+int main(int count, char **names) {
+    if (count > 1) {  // the names of programs: which one is Wine's desktop
+        for (int i = 1; i < count; i++) putchar(nightforge_is_desktop(names[i]) ? '1' : '0');
+        putchar('\n');
+        return 0;
+    }
     begin(&sharp, NIGHTFORGE_PLAY_SHARP);
     int worked = ask(&plain) == kCGErrorSuccess;
     end(worked ? "4K, the game asks for 1080p" : "refused");

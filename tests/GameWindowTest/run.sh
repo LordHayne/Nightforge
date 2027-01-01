@@ -10,6 +10,7 @@ cd "$(dirname "$0")/../.."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 failed=0
+GAME_NAME='C:\Games\Test Game\bin\game.exe'
 same() { if [ "$2" = "$3" ]; then echo "✓ $1"; else echo "✗ $1: expected \"$3\", got \"$2\""; failed=1; fi; }
 
 clang -O2 -Wall -Wextra -Werror -framework CoreGraphics -framework CoreFoundation -I wrapper -o "$WORK/rules" tests/GameWindowTest/rules.c \
@@ -33,6 +34,8 @@ no permit: 1920, 1 set, 0 put back
 ... as Wine does it: 1920, 1 set, 1 put back
 EXPECTED
 )"
+same "Wine's desktop, by its name alone" "$("$WORK/sharp" 'C:\windows\system32\explorer.exe' 'C:\WINDOWS\System32\Explorer.EXE' \
+  'C:\Games\Internet Explorer\iexplorer.exe' 'C:\Games\explorer.exe\game.exe' 'explorer.exe' "$GAME_NAME" '')" "1100000"
 same "… and says so once" "$(grep -c 'keeps the sharp picture: 1920×1080 drawn with 3840×2160' "$WORK/sharp.log")" 1
 same "the spread of the frames' times" "$("$WORK/rules" frames)" "0 1000 17 33 250 326"
 same "Wine's and Steam's own programs make the list of screens, games don't" "$("$WORK/rules" \
@@ -65,6 +68,18 @@ NAME="io.github.lordhayne.nightforge.hud-test.$$"
 eval "$(echo "$line" | sed -e "s|-o \"\$OUT/Contents/Resources/hide-steam-dock.dylib\"|-o \"\$WORK/hide-steam-dock.dylib\" -DNIGHTFORGE_HUD_NAME='\"$NAME\"' -DNIGHTFORGE_FRAME_LINE_SECONDS=3|")"
 clang -arch x86_64 -fobjc-arc -mmacosx-version-min=13.0 -O2 -Wall -framework AppKit -framework Metal -framework QuartzCore \
   -o "$WORK/host" tests/GameWindowTest/host.m
+
+# Wine's desktop asks for every screen, and doesn't get them. Only asked under that name: under another they'd go black here.
+echo '#include <CoreGraphics/CoreGraphics.h>
+#include <stdio.h>
+int main(void) {
+    CGError answer = CGCaptureAllDisplays();
+    if (answer == kCGErrorSuccess) CGReleaseAllDisplays();
+    puts(answer == kCGErrorSuccess ? "took them" : "refused");
+}' | clang -arch x86_64 -mmacosx-version-min=13.0 -framework CoreGraphics -Wno-deprecated-declarations -x c -o "$WORK/desktop" -
+same "Wine's desktop never takes the screens" "$(env -i HOME="$HOME_DIR" PATH="/usr/bin:/bin" LIBRARY="$WORK/hide-steam-dock.dylib" \
+  /bin/bash -c 'export DYLD_INSERT_LIBRARIES="$LIBRARY"; exec -a "$0" "$1"' 'C:\windows\system32\explorer.exe' "$WORK/desktop" 2> "$WORK/desktop.log")" "refused"
+same "… and the log says so" "$(grep -c "Wine's desktop wanted the screens for itself: refused" "$WORK/desktop.log" || true)" 1
 
 # play <file> <program name> [VAR=value …]: the window for 7 s; the display asked for at 2 s and away again at 5 s, counted
 # from the window: the first x86_64 program takes GitHub's Mac longer than that to start.

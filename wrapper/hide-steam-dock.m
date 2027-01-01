@@ -53,7 +53,9 @@ static BOOL wantsDock = NO;
 static BOOL nightforgeSetActivationPolicy(id self, SEL _cmd, NSApplicationActivationPolicy policy) {
     BOOL first = NO;
     if (policy == NSApplicationActivationPolicyRegular) {
-        if (isSteamProcess()) policy = NSApplicationActivationPolicyAccessory;
+        // Wine's desktop neither: it asks as soon as a game's full screen is over, and as an app of the Dock it was the one
+        // macOS gave the front to next, without a window of its own (1.1.2027, sharp-picture.c).
+        if (isSteamProcess() || isExplorerProcess()) policy = NSApplicationActivationPolicyAccessory;
         else {
             first = !wantsDock;
             wantsDock = YES;

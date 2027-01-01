@@ -14,4 +14,7 @@ typedef struct {
 // asks for a faster one.
 int nightforge_is_sharper(nightforge_picture now, nightforge_picture asked, int rate_first);
 
+// Wine's desktop, by the name Wine gives the process (argv[0]): it never takes the screens.
+int nightforge_is_desktop(const char *program);
+
 #endif
