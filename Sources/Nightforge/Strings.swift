@@ -908,6 +908,7 @@ enum L10n {
         "%@ ended again right away. Press “Play” once more.": "%@ hat sich gleich wieder beendet. Drück noch einmal auf „Spielen“.",
         "It doesn't run without the certificate.": "Ohne das Zertifikat läuft es nicht.",
         "%@ opened a page": "%@ hat eine Seite geöffnet",
+        "%@ needs your permission at Epic once": "%@ braucht einmal deine Erlaubnis bei Epic",
         "Show page": "Seite zeigen",
         "macOS is asking for permission": "macOS fragt um Erlaubnis",
         "Answer with the mouse or trackpad.": "Antworte mit Maus oder Trackpad.",

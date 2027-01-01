@@ -41,8 +41,8 @@ struct GamePagesTest {
 
     static func line() {
         let folder = ProcessInfo.processInfo.environment["NIGHTFORGE_RENDER_OUT"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-        func draw(_ game: String, chord: String?, width: CGFloat? = nil, _ name: String) -> CGSize {
-            let line = GamePageLine(game: game, chord: chord).frame(maxWidth: width).padding(24).background(Color(white: 0.35))
+        func draw(_ game: String, permission: Bool = false, chord: String?, width: CGFloat? = nil, _ name: String) -> CGSize {
+            let line = GamePageLine(game: game, permission: permission, chord: chord).frame(maxWidth: width).padding(24).background(Color(white: 0.35))
             let renderer = ImageRenderer(content: line)
             renderer.scale = 2
             guard let image = renderer.cgImage else { check(false, "\(name): no picture"); return .zero }
@@ -55,6 +55,8 @@ struct GamePagesTest {
         let pad = draw("God of War Ragnarök", chord: "L3 + R3", "seite-geoeffnet-pad")
         let mouse = draw("God of War Ragnarök", chord: nil, "seite-geoeffnet-maus")
         let long = draw("Warhammer 40,000: Space Marine 2 – Anniversary Collector's Edition", chord: "LS + RS", width: 620, "seite-geoeffnet-lang")
+        let asks = draw("Spirit of the North", permission: true, chord: "L3 + R3", "erlaubnis-pad")
+        check(asks.height == pad.height && asks.width > mouse.width, "a permission at Epic, in one line as well: \(asks)")
         check(pad.width > mouse.width, "without a pad no buttons are named: \(pad) \(mouse)")
         check(pad.height == mouse.height, "one line either way: \(pad) \(mouse)")
         check(long.width <= 620 + 48 && long.height == pad.height, "a long name is cut, never wrapped: \(long)")
@@ -68,6 +70,11 @@ struct GamePagesTest {
         check(model.contains("PurchaseWatch.isBrowser(app), browserCame(app) { return }"), "nor does it come for a picture that went")
         check(router.contains("} else if GamePageNote.isShown {\n                model?.showGamePage()"), "L3 + R3 shows the page while the line stands")
         check(router.contains("GamePageNote.holdBegan()"), "and the line waits for the hold")
+        // Shown from the in-game menu, the page lay under Nightforge a moment later (Spirit of the North, 1.1.2027).
+        check(model.contains("await giveFront(to: app, opened: true)"), "a page macOS has opened in front is left there")
+        check(LibraryModel.handsOnAgain(front: 7, me: 7, playerActed: false) && !LibraryModel.handsOnAgain(front: 8, me: 7, playerActed: false)
+              && !LibraryModel.handsOnAgain(front: nil, me: 7, playerActed: false) && !LibraryModel.handsOnAgain(front: 7, me: 7, playerActed: true),
+              "the front goes on to the page once more only when it fell back to Nightforge by itself")
     }
 
     /// Console mode: the page waits instead of taking the TV (PageCatch, 24.12.2026).
@@ -91,6 +98,15 @@ struct GamePagesTest {
         let own = TestDefaults.suite("page-catch")
         check(PageCatch.says("steam.1", defaults: own) && !PageCatch.says("steam.1", defaults: own) && PageCatch.says("steam.2", defaults: own),
               "the line comes once per game")
+        // Epic asks once whether a game may know who plays, and Spirit of the North took no button until then (1.1.2027).
+        let asks = ["https://epicgames.com/id/authorize?client_id=x", "https://www.epicgames.com/id/login?x=y", "https://www.epicgames.com/activate?userCode=x", "https://EpicGames.com/id"]
+        let others = ["https://www.epicgames.com/store/p/x", "https://store.epicgames.com/id-software", "https://epicgames.com", "https://epicgames.com.evil.org/id/x", "https://notepicgames.com/id/x", "https://pss-cloud.net/id/x"]
+        check(asks.allSatisfy { PageCatch.asksPermission(URL(string: $0)!, of: .epic) }, "Epic's sign-in pages ask for the player's permission")
+        check(!others.contains { PageCatch.asksPermission(URL(string: $0)!, of: .epic) }, "no other page does")
+        check(!PageCatch.asksPermission(URL(string: asks[0])!, of: .steam), "nor one of a game from another store")
+        check(PageCatch.says("epic.1", needed: true, defaults: own) && PageCatch.says("epic.1", needed: true, defaults: own), "a permission is said at every start")
+        check(!PageCatch.says("epic.2", needed: true, test: true, defaults: own) && !PageCatch.says("epic.3", test: true, defaults: own) && PageCatch.says("epic.3", defaults: own),
+              "in a game test nobody reads it: nothing is said, and the player hears it later")
 
         // The script itself, with a stand-in for macOS's `open`.
         let fm = FileManager.default

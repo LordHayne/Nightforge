@@ -42,6 +42,8 @@ struct GamePages {
 @MainActor
 enum GamePageNote {
     static let seconds: TimeInterval = 8
+    /// The game may take no button until Epic has its answer: whoever tries them has to find the line still there.
+    static let permissionSeconds: TimeInterval = 30
     private static var panel: NSPanel?
     private static var hiding: DispatchWorkItem?
     private static var until = Date.distantPast
@@ -49,11 +51,12 @@ enum GamePageNote {
     static var isShown: Bool { panel?.isVisible == true }
 
     /// `pad`: nil for a player with mouse and keyboard, who finds the page in the browser.
-    static func show(game: String, pad: PadSymbols?, on screen: NSScreen?) {
+    /// `permission`: Epic wants the player's word for this game (PageCatch.asksPermission).
+    static func show(game: String, permission: Bool = false, pad: PadSymbols?, on screen: NSScreen?) {
         guard let screen = screen ?? NSScreen.main else { return }
         let panel = self.panel ?? GameHint.make()
         self.panel = panel
-        let host = NSHostingView(rootView: GamePageLine(game: game, chord: pad.map { LaunchTip.chord($0.layout) })
+        let host = NSHostingView(rootView: GamePageLine(game: game, permission: permission, chord: pad.map { LaunchTip.chord($0.layout) })
             .modifier(AccessibilityFromSettings()))
         host.sizingOptions = []
         let fits = host.fittingSize
@@ -62,7 +65,7 @@ enum GamePageNote {
         panel.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.minY + screen.frame.height * 0.06,
                               width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
-        hide(after: seconds)
+        hide(after: permission ? permissionSeconds : seconds)
     }
 
     static func hide() {
@@ -87,12 +90,13 @@ enum GamePageNote {
 
 struct GamePageLine: View {
     let game: String
+    var permission = false
     /// "L3 + R3", nil without a pad.
     let chord: String?
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(L10n.t("%@ opened a page", game))
+            Text(permission ? L10n.t("%@ needs your permission at Epic once", game) : L10n.t("%@ opened a page", game))
                 .font(size: 16, weight: .semibold)
                 .foregroundStyle(Theme.ink)
                 .truncationMode(.middle)

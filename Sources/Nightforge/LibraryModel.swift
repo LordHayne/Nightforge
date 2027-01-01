@@ -134,7 +134,7 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var launchPhase: LaunchPhase? {
         didSet {
             guard let launchPhase, launchPhase.kind != oldValue?.kind else { return }
-            GameLog.note("Start phase: \(launchPhase.kind) – \"\(launchPhase.title)\": \(launchPhase.hint)")
+            GameLog.note("Start phase: \(launchPhase.kind) – \"\(launchPhase.title)\": \(launchHint ?? launchPhase.hint)")
         }
     }
     /// The game whose start Steam sets up now: its install script, which runs the redistributables in the game's folder
@@ -1601,7 +1601,8 @@ final class LibraryModel: ObservableObject {
     }
 
     private func sayPageOpened(by game: Game) {
-        GamePageNote.show(game: game.name, pad: controllerConnected && InputRouter.padUsedLast ? padSymbols : nil, on: GameDisplay.gameScreen)
+        let permission = keptPage.map { PageCatch.asksPermission($0, of: game.provider) } ?? false
+        GamePageNote.show(game: game.name, permission: permission, pad: controllerConnected && InputRouter.padUsedLast ? padSymbols : nil, on: GameDisplay.gameScreen)
     }
 
     /// Console mode, from the game's first picture on: its pages wait in the in-game menu.
@@ -1613,7 +1614,7 @@ final class LibraryModel: ObservableObject {
             // The server's name alone: the rest can hold a sign-in's key.
             GameLog.note("\(game.name) wants to open a page on \(page.host ?? "?"): it waits in the in-game menu")
             self.keptPage = page
-            guard PageCatch.says(game.gameID.key) else { return }
+            guard PageCatch.says(game.gameID.key, needed: PageCatch.asksPermission(page, of: game.provider), test: GameTest.active) else { return }
             if GameBackdrop.isRaised { self.keptPageUnsaid = true } else { self.sayPageOpened(by: game) }
         }
     }
@@ -1628,8 +1629,9 @@ final class LibraryModel: ObservableObject {
                 return
             }
             if keptPage == page { keptPage = nil }
-            GameLog.note("The page the game wanted to open is shown")
-            await giveFront(to: app)
+            await giveFront(to: app, opened: true)
+            let front = NSWorkspace.shared.frontmostApplication
+            GameLog.note("The page the game wanted to open is shown, \(front?.localizedName ?? "nobody") in front")
         }
     }
 
@@ -3406,7 +3408,16 @@ final class LibraryModel: ObservableObject {
     }
 
     /// The front to another app than the game: Nightforge takes it first, only the app in front can pass it on.
-    private func giveFront(to app: NSRunningApplication) async {
+    /// `opened`: macOS has just opened the page there and brings the app forward itself. Nightforge stays out of it then: its
+    /// own window came along, over the game, and its activation through Launch Services landed after the handover – the page
+    /// showed for a moment and lay under Nightforge (Spirit of the North, 1.1.2027).
+    private func giveFront(to app: NSRunningApplication, opened: Bool = false) async {
+        func front() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        let wanted = app.processIdentifier
+        if opened {
+            for _ in 0..<20 where front() != wanted { try? await Task.sleep(for: .milliseconds(50)) }
+        }
+        guard front() != wanted else { return }
         GameBackdrop.handingOver = true  // the page stays while Nightforge has the front for this
         defer { GameBackdrop.handingOver = false }
         if !NSApp.isActive {
@@ -3416,11 +3427,26 @@ final class LibraryModel: ObservableObject {
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = true
                 _ = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+                for _ in 0..<30 where !NSApp.isActive { try? await Task.sleep(for: .milliseconds(50)) }
             }
         }
         NSApp.yieldActivation(to: app)
         app.activate(from: .current, options: [.activateAllWindows])
+        // Nightforge in front again a moment later, by nobody's wish: an activation of its own that landed late. Once more.
+        var arrived = false
+        for _ in 0..<30 {
+            try? await Task.sleep(for: .milliseconds(50))
+            let now = front()
+            arrived = arrived || now == wanted
+            guard arrived, Self.handsOnAgain(front: now, me: getpid(), playerActed: Self.playerActed() || GameOverlay.isOpen) else { continue }
+            GameLog.note("The front came back to Nightforge by itself: handed on to \(app.localizedName ?? "the app") again")
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current, options: [.activateAllWindows])
+            return
+        }
     }
+
+    nonisolated static func handsOnAgain(front: pid_t?, me: pid_t, playerActed: Bool) -> Bool { front == me && !playerActed }
 
     /// A game to be fetched back (`again`) needs a real change of the active app, and Nightforge's own
     /// `activate` didn't get it the front: it goes through Launch Services.

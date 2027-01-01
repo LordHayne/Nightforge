@@ -141,8 +141,19 @@ enum PageCatch {
 
     static let saidKey = "console.pageSaid"
 
-    /// The line over the game comes once per game; from then on the page waits in the menu without a word.
-    static func says(_ game: String, defaults: UserDefaults = .standard) -> Bool {
+    /// Epic asks once for each game whether it may know who plays. A game can stand still until that's answered: Spirit of the
+    /// North took the stick and no button, and nothing on the screen said why (the user, 1.1.2027). Epic's sign-in pages lie
+    /// under /id and /activate.
+    static func asksPermission(_ page: URL, of store: Provider) -> Bool {
+        guard store == .epic, let host = page.host?.lowercased(), host == "epicgames.com" || host.hasSuffix(".epicgames.com") else { return false }
+        return ["id", "activate"].contains(page.pathComponents.first { $0 != "/" })
+    }
+
+    /// The line over the game comes once per game; from then on the page waits in the menu without a word. A page the game
+    /// needs is said at every start until it doesn't come any more. In a game test nobody reads it, so it doesn't count.
+    static func says(_ game: String, needed: Bool = false, test: Bool = false, defaults: UserDefaults = .standard) -> Bool {
+        if test { return false }
+        if needed { return true }
         var said = defaults.stringArray(forKey: saidKey) ?? []
         guard !said.contains(game) else { return false }
         said.append(game)
