@@ -29,6 +29,15 @@ mit leerem Cache in 27 s, den Satz nach einer Minute gab es also nicht zu sehen.
 3. **Just Cause 4 in der Spielwelt (10 min):** einmal mit DXMT 0.80, einmal mit 0.81. Fehlen Flächen an Boden, Wasser oder Felsen? Davon hängt ab, ob 0.81 in 0.4.1 kommt.
 4. **Versionstext lesen:** `docs/release-notes/v0.4.1.md`.
 
+**1.1.2027:** 1 bis 3 bestanden. Zu 3: DXMT 0.81 kommt nicht mit, es blieb einmal beim Laden stehen. 4 liest Thomas mit dem letzten Bau.
+
+**Noch einmal mit dem letzten Bau (10 Minuten, am Fernseher):**
+
+1. **Cat Quest:** startet im Vollbild, und unten steht, dass es einmal deine Erlaubnis bei Epic braucht. L3 + R3 zeigt die Seite, und sie bleibt vorn. Danach kein Hinweis auf verschiedene Spielstände.
+2. **Dishonored 2:** Der Fernseher bleibt auf 4K, im Spiel und danach.
+3. **Nach dem Spielen:** nur die Zeile unten, kein „Wie lief es?“.
+4. **Bibliothek:** von „Alle Spiele“ nach rechts direkt zu „Alle Stores“.
+
 ## C. Cloud-Spielstände mit den echten Stores (gut 30 Minuten, vor dem Release)
 
 Nur mit je einem GOG- und einem Epic-Spiel, das **noch nie gespielt** wurde und für das in der Cloud nichts liegt. Nie mit einem Spiel, an dessen Stand etwas liegt.
@@ -43,3 +52,5 @@ Der Datenordner ist `~/Library/Application Support/Nightforge`. Zuerst `Backups/
    `open` auf `false`. Danach ein Start: kein Konflikt.
 
 **Rot, sofort aufhören:** Der Stand aus Schritt 1 ist in Schritt 3 nicht da. Er liegt dann noch im umbenannten Ordner.
+
+**1.1.2027: alle vier Schritte bestanden** (Cat Quest bei Epic, Dishonored 2 bei GOG). In Schritt 2 wurde das Spiel nicht neu geladen, der Ordner nur umbenannt.

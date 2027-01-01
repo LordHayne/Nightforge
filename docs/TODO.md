@@ -77,12 +77,27 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
 - [x] **Windows-Umgebung:** Die Verknüpfung zum Schreibtisch des Macs („My Mac Desktop“) geht beim nächsten Start von Steam weg, und ein Spiel aus einer CrossOver-Flasche richtet nichts mehr in Nightforges
       Umgebung ein (`tests/test_own_bottles.py`).
 
-**Kann noch dazukommen:**
-- [ ] (Thomas) DXMT 0.81 (`claude/dxmt-081-paket`), wenn Just Cause 4 in der Spielwelt gut aussieht.
+**Dazu aus Thomas' Testrunde (1.1.2027):**
+- [ ] (ansehen) **Unity-Spiele starten von Anfang an im Vollbild** (`GameResolution.unityPlan`, aus `claude/kleine-fixes-c-05`, be509846). Cat Quest kam mit 1920×1018 auf 1920×1080 in einem Fenster; als Fenster zählt jetzt auch eines, dem oben
+      nur die Menüleiste fehlt (`GameResolution.fillsScreen`). Was der Spieler im Spiel selbst wählt, bleibt. Cat Quest und EARTHLOCK noch einmal starten.
+- [ ] (ansehen) **4K am Fernseher** ging mit Dishonored 2 beim Start verloren und kam nicht wieder. Das Spiel verlangt 1920×1080, und Wine nimmt den ersten Bildmodus dieser Größe, den ohne 4K (`find_best_display_mode`). Jetzt lässt
+      `wrapper/sharp-picture.c` einen Wechsel auf dieselbe Größe mit weniger Pixeln aus, nur mit Erlaubnis, nie bei Anti-Cheat, nicht in Wines Retina-Modus (Rückweg: `picture.keepSharp` auf `false`). Dazu setzt `TVPicture.gameEnded` 4K nach dem
+      Spiel neu, wenn der Fernseher das Bild von vorher zeigt; ein anderes gilt als Wahl des Spielers. Mit nachgespieltem Bildschirm geprüft, im Spiel noch nicht.
+- [ ] (ansehen) **„Wie lief es?“ nur mit Anlass** (`AfterPlay`, aus dem 0.5-Stand): beim ersten Mal und nach einem Absturz, dazu das Blatt, wenn ein Spielstand nicht hochkam oder zum ersten Mal zwei verschiedene daliegen. Sonst eine Zeile.
+- [ ] (ansehen) **Nach rechts bleibt der Controller in seiner Zeile** (`PadFocus.nearest`): Von „Alle Spiele“ ging es erst nach oben in die Leiste. Gilt überall, in die Leiste führt nur oben.
+- [ ] (ansehen) **Erlaubnis bei Epic** (`PageCatch.asksPermission`): Spirit of the North nahm im Menü keine Taste und keinen Klick an, bis Thomas auf Epics Seite zugestimmt hatte. Der Hinweis „hat eine Seite geöffnet“ kommt je Spiel
+      nur einmal, und den hatte der Nachttest verbraucht. Jetzt: „… braucht einmal deine Erlaubnis bei Epic“, 30 s lang, bei jedem Start, bis die Seite nicht mehr kommt. Spieletests zählen nicht mehr als gesagt. Mit einer echten Seite noch
+      nicht gesehen (Cat Quest öffnet noch eine). Später: die Erlaubnis vor dem Start holen, auf Nightforges eigener Seite, falls Epic sie vorab verrät.
+- [ ] (ansehen) **„Seite zeigen“ im Spielmenü:** Die Seite ging auf und lag gleich darauf unter Nightforge. Der Browser war schon vorn, Nightforge holte sich für die Übergabe trotzdem selbst nach vorn, und das kam zu spät an. Jetzt bleibt
+      Nightforge im Hintergrund, wenn der Browser vorn steht, und gibt einmal weiter, falls es doch von selbst nach vorn kommt (`giveFront`). Am Fernseher mit Cat Quest ansehen.
+- [x] Das Protokoll nannte bei GOG-Spielen Epics Cloud. Auf dem Ladebildschirm stand es richtig.
+- [x] DXMT 0.81 bleibt draußen: In einem von zwei Starts blieb Just Cause 4 nach „Fortfahren“ stehen. Aufnahme in den Arbeitsnotizen, weiter mit 0.5.
+- [x] Block B 1 bis 3 und Block C bestanden. Cat Quest und Dishonored 2 haben dabei keinen Spielstand verloren.
+- [ ] (später) **Just Cause 4 läuft unter dem Overlay weiter, statt anzuhalten:** Epic sagt für das Spiel, dass es ohne Netz nicht startet (`canRunOffline`), und Nightforge liest das als „nur online“. Für die Pause ist das zu grob, ein
+      Einzelspieler-Spiel darf stehen. Vorher klären, was Epics Angaben sonst hergeben (Einzelspieler, Online).
 
 **Nicht drin:** Selbstprüfung ohne Steam (`claude/selbsttest-041-04`, 0.5: eine neue Fähigkeit, die sich vor jeden Start der Windows-Umgebung hängt und noch nie unter Wine lief; erst nach der
-Trennung der Windows-Sitzungen übertragen), DualSense (`claude/dualsense-041-04` ist ein Entwurf mit einem geprüften Rechenteil, fünf Entscheidungen sind offen), Tessellation-Drossel und Grafikwerte in Stufen, die Zeile nach dem
-Spielen, Entdecken, Einschätzung, Mod-Loader, Absturzpaket, Import, Erfolge, VR.
+Trennung der Windows-Sitzungen übertragen), DualSense (`claude/dualsense-041-04` ist ein Entwurf mit einem geprüften Rechenteil, fünf Entscheidungen sind offen), Tessellation-Drossel und Grafikwerte in Stufen, Entdecken, Einschätzung, Mod-Loader, Absturzpaket, Import, Erfolge, VR.
 
 **Audit vom 30.12.** (nur gelesen, `v0.4.0..76363cc6`): kein Blocker, kein Datenverlust. Behoben sind der Problembericht und vier ungenaue Sätze im Versionstext. Bewusst so gelassen:
 - [ ] (später) **Pause bei Spielen, die ein Launcher mit bloßem Namen startet** (Control: `Control_DX11.exe -AUTH_LOGIN=…`): `play-permit.c` erkennt nur Programme mit vollem Windows-Pfad, dort wirkt der Pause-Fix also
@@ -98,7 +113,7 @@ lesbar, ersetzt danach nichts den Stand in der Cloud, es bleibt bei einem Konfli
   mit, ist die Runde weg. War immer so und ist sehr künstlich. Weg: bei „nicht lesbar“ das Update aufschieben, bei „zu groß“ wie bisher weiter.
 - [ ] (später) **`ShaderTidy` kann in zwei seltenen Fällen den Shader-Cache eines installierten Spiels nehmen**, die Folge ist nur ein längerer Start: Das Spiel liegt auf einem abgesteckten Laufwerk, und Steams Liste nennt
   es dort nicht; oder Nightforge sah das Spiel seit dem Update nie, und ein entferntes hat denselben Programmnamen.
-- [ ] (vor dem Release) **Ein GOG-Start** von Hand: Im Nachttest liefen nur Steam-Spiele.
+- [x] **Ein GOG-Start** von Hand: Dishonored 2 am 1.1.2027.
 
 **Bis zum Release:** Testkette, Testbau einspielen, Nachttest (Block A in `docs/RELEASE-0.4.1-LIVE.md`), Audit über `v0.4.0..claude/release-041`, Runde mit Thomas (Block B), Versionstext
 `docs/release-notes/v0.4.1.md` lesen lassen. Push, Tag und Release erst mit Thomas' Ja.

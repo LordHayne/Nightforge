@@ -391,7 +391,9 @@ Zweig `claude/release-041`, ab `v0.4.0`. Was drin ist, was noch dazukommen kann 
 - [x] Umlaute in Ordner- und Laufwerksnamen: Spiele werden dort erkannt und bekommen ihre Einstellungen, auch Unity-Spiele mit Umlaut im Titel. Das Beenden wartet dort auf ein laufendes Spiel.
 - [x] Minuten auf Akku drücken die gelernte Bildgrenze nicht mehr, und ein halber Download auf einem Laufwerk zählt nicht als wieder da.
 - Nicht dabei: Selbstprüfung ohne Steam und DualSense. Beides ist mehr als eine Fehlerbehebung und kommt mit 0.5.
-- [ ] (Thomas) DXMT 0.81: nur, wenn seine Runde mit Just Cause 4 gut ausgeht.
+- [x] Aus Thomas' Runde am 1.1.2027: Unity-Spiele ab dem ersten Start im Vollbild, 4K am Fernseher bleibt auch bei Spielen mit eigenem Vollbild und kommt danach wieder, „Wie lief es?“ nur mit Anlass,
+      nach rechts in der Filterzeile der Bibliothek. Cloud-Spielstände (Block C) mit Epic und GOG bestanden.
+- DXMT 0.81 kommt nicht mit: Just Cause 4 blieb damit in einem von zwei Starts beim Laden stehen (1.1.2027). 0.5, sobald der Grund bekannt ist.
 - [ ] (Release) Testbau einspielen, Nachttest, Audit über alles seit `v0.4.0`, Live-Liste `docs/RELEASE-0.4.1-LIVE.md`. Push, Tag und Release erst mit Thomas' Ja.
 
 ### 0.5: VR, dazu „Mehr Stores“
