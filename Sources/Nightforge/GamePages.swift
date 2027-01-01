@@ -18,6 +18,8 @@ struct GamePages {
         var handsOff = false
         /// A click, a ⌘, or a key of a player without a pad, just now: the browser is what they asked for.
         var playerActed = false
+        /// Whether the game has sent a page to the browser (PageCatch.page); nil: it can't be known.
+        var page: Bool? = nil
     }
 
     enum Step: Equatable { case leave, later, fetch }
@@ -60,8 +62,9 @@ struct GamePages {
 
     /// A browser came to the front. `later`: the curtain has the start, the line comes once it has sunk.
     mutating func browserCame(_ look: Look) -> Step {
-        guard !look.ending, !look.left, !look.handsOff, !look.playerActed else { return .leave }
-        if look.curtainUp { return .later }
+        guard !look.ending, !look.left, !look.handsOff, !look.playerActed, look.page != false else { return .leave }
+        // Under the curtain the front changes hands while a game builds its window: a page is only said if there was one.
+        if look.curtainUp { return look.page == true ? .later : .leave }
         guard look.sawPicture, fetched < Self.limit else { return .leave }
         fetched += 1
         return .fetch

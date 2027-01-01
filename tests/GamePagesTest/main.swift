@@ -24,7 +24,12 @@ struct GamePagesTest {
     static func rules() {
         // God of War, 23.12.2026: its picture stood, the curtain had just sunk, nobody had touched anything.
         check(step() == .fetch, "a page of the game's own: the game comes back")
-        check(step { $0.curtainUp = true; $0.sawPicture = false } == .later, "under the curtain: said once it has sunk")
+        check(step { $0.curtainUp = true; $0.sawPicture = false; $0.page = true } == .later, "under the curtain: said once it has sunk")
+        // My Time at Sandrock, 1.1.2027: macOS gave the player's Chrome the front while the game built its full screen.
+        check(step { $0.curtainUp = true; $0.sawPicture = false; $0.page = false } == .leave, "a browser without a page of the game's: no word of one")
+        check(step { $0.page = false } == .leave, "nor while it plays: the stage brings it back as from any app")
+        check(step { $0.page = true } == .fetch, "a page it did open: back, and said")
+        check(step { $0.curtainUp = true; $0.sawPicture = false } == .leave, "a Mac version under the curtain: it can't be known, so nothing is claimed")
         check(step { $0.sawPicture = false } == .leave, "no picture yet and no curtain: nothing to come back to")
         check(step { $0.playerActed = true } == .leave, "⌘-Tab or a click on the browser: the player's own choice")
         check(step { $0.left = true } == .leave, "the player had left the game: the browser is theirs")
@@ -75,6 +80,7 @@ struct GamePagesTest {
         func source(_ name: String) -> String { (try? String(contentsOfFile: "Sources/Nightforge/\(name).swift", encoding: .utf8)) ?? "" }
         let model = source("LibraryModel"), router = source("InputRouter")
         check(model.contains("case .raiseAgain where fetchingFromPage:"), "the curtain stays down while the game comes back")
+        check(model.contains("page: PageCatch.page(windowsGame: game.platform == .windows, builtIn: game.bottle.isBuiltIn)"), "only a page the game did open is said")
         check(model.contains("PurchaseWatch.isBrowser(app), browserCame(app) { return }"), "nor does it come for a picture that went")
         check(router.contains("} else if GamePageNote.isShown {\n                model?.showGamePage()"), "L3 + R3 shows the page while the line stands")
         check(router.contains("GamePageNote.holdBegan()"), "and the line waits for the hold")
@@ -142,8 +148,8 @@ struct GamePagesTest {
         let folder = fm.temporaryDirectory.appendingPathComponent("nightforge pages \(UUID().uuidString)")
         defer { try? fm.removeItem(at: folder) }
         check(PageCatch.install(in: folder) && PageCatch.install(in: folder), "the script is put there, twice does no harm")
-        let opened = folder.appendingPathComponent("opened"), stand = folder.appendingPathComponent("open.sh")
-        try? "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"${0%/*}/opened\"\n".write(to: stand, atomically: true, encoding: .utf8)
+        let opened = folder.appendingPathComponent("in the browser"), stand = folder.appendingPathComponent("open.sh")
+        try? "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"${0%/*}/in the browser\"\n".write(to: stand, atomically: true, encoding: .utf8)
         try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stand.path)
         func run(_ address: String) -> String {
             try? fm.removeItem(at: opened)
@@ -173,11 +179,25 @@ struct GamePagesTest {
             check(PageCatch.taken(in: folder) == nil && (try? fm.attributesOfItem(atPath: left.path)) == nil, "no page: \(what)")
         }
         check(fm.fileExists(atPath: elsewhere.path), "what the link led to stays")
-        check(run("mailto:me@example.com") == "mailto:me@example.com", "what is no web page goes on")
+        let mark = folder.appendingPathComponent(PageCatch.openedName)
+        check((try? fm.attributesOfItem(atPath: mark.path)) != nil, "the page that went to the browser left a mark")
+        try? fm.removeItem(at: mark)
+        check(!PageCatch.opened(in: folder), "no mark, no page")
+        check(run("https://example.com/") == "" && !PageCatch.opened(in: folder), "a page kept for the menu leaves none: no browser comes for it")
+        check(run("mailto:me@example.com") == "mailto:me@example.com" && !PageCatch.opened(in: folder), "what is no web page goes on, without a mark")
         for gone in ["", "0\n", "1\n", "abc\n", "99999999\n"] {
             try? gone.write(to: note, atomically: true, encoding: .utf8)
             check(run(page) == page, "a note left by a Nightforge that is gone counts for nothing: \(gone.debugDescription)")
         }
+        check(PageCatch.opened(in: folder) && !PageCatch.opened(in: folder, now: Date().addingTimeInterval(PageCatch.browserComesWithin + 5)),
+              "the mark counts for as long as a browser takes to come")
+        check(((try? String(contentsOf: mark, encoding: .utf8)) ?? "x").isEmpty, "and holds no address")
+        try? fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -600)], ofItemAtPath: mark.path)
+        check(!PageCatch.opened(in: folder) && run(page) == page && PageCatch.opened(in: folder), "the next page makes an old mark new")
+        check(PageCatch.page(windowsGame: true, builtIn: true, allowed: true, opened: true) == true
+              && PageCatch.page(windowsGame: true, builtIn: true, allowed: true, opened: false) == false, "a Windows game's pages are known")
+        check(PageCatch.page(windowsGame: false, builtIn: true, allowed: true, opened: true) == nil && PageCatch.page(windowsGame: true, builtIn: false, allowed: true, opened: true) == nil
+              && PageCatch.page(windowsGame: true, builtIn: true, allowed: false, opened: true) == nil, "a Mac version's, another bottle's and those without the script aren't")
     }
 
     static func main() {

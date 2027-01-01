@@ -1581,7 +1581,8 @@ final class LibraryModel: ObservableObject {
         let ending = GameBackdrop.isReturning || comingBackSince != nil || pictureWentAt != nil || onlyEndingUnseen
         let acted = Self.playerActed() || GameBackdrop.spaceJustChanged || (!InputRouter.padUsedLast && Self.keyPressed())
         switch gamePages.browserCame(.init(curtainUp: GameBackdrop.isRaised && !curtainGuards, ending: ending, sawPicture: stage.sawPicture,
-                                           left: stage.left, handsOff: GameOverlay.isOpen || overGame != nil, playerActed: acted)) {
+                                           left: stage.left, handsOff: GameOverlay.isOpen || overGame != nil, playerActed: acted,
+                                           page: PageCatch.page(windowsGame: game.platform == .windows, builtIn: game.bottle.isBuiltIn))) {
         case .leave:
             return false
         case .later:
