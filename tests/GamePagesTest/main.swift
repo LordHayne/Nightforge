@@ -84,6 +84,21 @@ struct GamePagesTest {
               && model.contains("if showingPage {\n            stage.playerLeft()\n            return false"), "nor is the game fetched over a page the player asked for")
         check(GamePages.hidesBrowser(consoleMode: true, browserInFront: true) && !GamePages.hidesBrowser(consoleMode: false, browserInFront: true)
               && !GamePages.hidesBrowser(consoleMode: true, browserInFront: false), "only on the TV, and only a browser is hidden as the game comes back")
+        // A game that minimises itself behind the page lost the front on its way back (Cat Quest, 1.1.2027).
+        var way = GamePages.Return()
+        check((0..<2).allSatisfy { _ in way.look(gameFront: true, picture: true) == .wait } && way.look(gameFront: true, picture: true) == .done,
+              "the curtain goes once the game stands there, not at its first picture")
+        way = GamePages.Return()
+        _ = way.look(gameFront: true, picture: true)
+        _ = way.look(gameFront: true, picture: false)
+        check(way.look(gameFront: true, picture: true) == .wait, "its window gone again: counted anew")
+        way = GamePages.Return()
+        let away = (0..<40).map { _ in way.look(gameFront: false, picture: false) }
+        check(away.filter { $0 == .again }.count == GamePages.Return.fetches && away[7] == .again && !away.contains(.done),
+              "another app in front for most of a second: fetched again, twice at most: \(away)")
+        check((0..<30).allSatisfy { _ in way.look(gameFront: true, picture: false) == .wait }, "in front and still building its window: left alone")
+        check(model.components(separatedBy: "await backFromPage(to: pids, from: ").count == 4, "the same way back from the line, the stage and the in-game menu")
+        check(model.contains("comingBack: fetchingFromPage || pictureWentAt != nil)"), "the browser's window isn't fetched right back")
         check(model.components(separatedBy: "await handFocus(to: pids, again: true, from: ").count == 3 && model.contains("        hideBrowser(page)\n        InputRouter.hidePointerForGame()") && model.contains("if app.isHidden { app.unhide() }  // a browser"),
               "with Nightforge in front, just before the game gets it; “Show page” brings it back")
         check(LibraryModel.handsOnAgain(front: 7, me: 7, playerActed: false) && !LibraryModel.handsOnAgain(front: 8, me: 7, playerActed: false)

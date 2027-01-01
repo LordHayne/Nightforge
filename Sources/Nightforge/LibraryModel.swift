@@ -1562,6 +1562,8 @@ final class LibraryModel: ObservableObject {
     /// The player asked for the page and it's on its way to the front. The stage still sees the game there meanwhile and takes the
     /// player for back: a browser that came only then was sent away again, as one that pushes in.
     private var showingPage = false
+    /// The browser the player looks at the page in, until the game is back.
+    private var shownPage: NSRunningApplication?
     private var pageFetch: Task<Void, Never>?
     private var pageFetchedAt = Date.distantPast
     /// The game is being brought back from a page of its own, or was a moment ago: the curtain stays down for it.
@@ -1602,12 +1604,49 @@ final class LibraryModel: ObservableObject {
             let pids = await Task.detached(priority: .userInitiated) {
                 Set(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
             }.value
-            guard await handFocus(to: pids, again: true, from: app) else {
+            guard await backFromPage(to: pids, from: app) else {
                 GameLog.note("\(game.name) didn't come back from its page, the page stays in front")
                 return
             }
             sayPageOpened(by: game)
         }
+    }
+
+    /// GamePages.Return: the curtain covers the way of a game that had minimised itself behind the page.
+    private func backFromPage(to pids: Set<pid_t>, from page: NSRunningApplication?) async -> Bool {
+        let own = stageOwnScreen
+        func picture() async -> Bool {
+            await Task.detached(priority: .userInitiated) { GameProcesses.showsWindow(pids, ownScreen: own) }.value
+        }
+        shownPage = nil
+        defer { pageFetchedAt = Date() }
+        var stays = true
+        for _ in 0..<GamePages.Return.looksForMinimise {
+            stays = await picture()
+            guard stays else { break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard !stays, pictureWentAt == nil, !GameBackdrop.isRaised else { return await handFocus(to: pids, again: true, from: page) }
+        pictureWentAt = Date()
+        GameLog.note("The game had put its window away behind the page: the curtain covers its way back, at \(GameLog.clock())")
+        GameBackdrop.returning()
+        var came = await handFocus(to: pids, again: true, from: page), way = GamePages.Return()
+        for _ in 0..<GamePages.Return.looks {
+            // The stage took the curtain away already, or the game has ended.
+            guard pictureWentAt != nil, GameBackdrop.isReturning else { break }
+            let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            switch way.look(gameFront: front.map(pids.contains) ?? false, picture: await picture()) {
+            case .wait: break
+            case .again: came = await handFocus(to: pids, again: true)
+            case .done:
+                pictureWentAt = nil
+                GameBackdrop.playing()
+                GameLog.note("The game stands in front again: the curtain goes behind it, at \(GameLog.clock())")
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return came
     }
 
     /// As the game gets the front from a page: GamePages.hidesBrowser. Only once the browser isn't in front any more: hidden there,
@@ -1650,6 +1689,7 @@ final class LibraryModel: ObservableObject {
                 return
             }
             if keptPage == page { keptPage = nil }
+            shownPage = app
             await giveFront(to: app, opened: true)
             stage.playerLeft()
             let front = NSWorkspace.shared.frontmostApplication
@@ -1668,6 +1708,7 @@ final class LibraryModel: ObservableObject {
         stage.playerLeft()
         GameLog.note("The page the game opened comes to the front, in \(app.localizedName ?? "the browser")")
         showingPage = true
+        shownPage = app
         Task {
             await giveFront(to: app)
             stage.playerLeft()
@@ -2704,6 +2745,7 @@ final class LibraryModel: ObservableObject {
             overGameFront = false
             overGameHanded = nil
             gamePage = nil
+            shownPage = nil
             keptPage = nil
             PageCatch.end()
             GamePageNote.hide()
@@ -2852,7 +2894,11 @@ final class LibraryModel: ObservableObject {
                 break
             case .bringBack:
                 GameLog.note("Stage: fetching \(game.name) back (\(stage.tries)), \(name) in front")
-                await handFocus(to: pids, again: true, from: front.flatMap { NSRunningApplication(processIdentifier: $0) })
+                if let page = front.flatMap({ NSRunningApplication(processIdentifier: $0) }), PurchaseWatch.isBrowser(page) {
+                    _ = await backFromPage(to: pids, from: page)
+                } else {
+                    await handFocus(to: pids, again: true)
+                }
             case .gaveUp:
                 GameLog.note("Stage: \(game.name) didn't come back, the player has the Dock, Switch to Game and the overlay")
             }
@@ -3428,7 +3474,7 @@ final class LibraryModel: ObservableObject {
     /// while the game has it, the game keeps the mouse for itself. `touched`: a finger on the touchpad.
     func reachWindowOverGame(touched: Bool = true) {
         guard PadPointerRules.handsFront(over: overGame, gameFront: overGameFront, alreadyHanded: overGameHanded, touched: touched,
-                                         overlay: GameOverlay.isOpen),
+                                         overlay: GameOverlay.isOpen, comingBack: fetchingFromPage || pictureWentAt != nil),
               let over = overGame, let app = NSRunningApplication(processIdentifier: over.owner)
         else { return }
         overGameHanded = over.number
@@ -3724,7 +3770,11 @@ final class LibraryModel: ObservableObject {
                 Set(GameProcesses.targets(windows: marker, mac: folder, in: GameProcesses.table()))
             }.value
             stage.again()
-            await handFocus(to: pids, again: true)
+            if let page = shownPage, !page.isTerminated {
+                _ = await backFromPage(to: pids, from: page)
+            } else {
+                await handFocus(to: pids, again: true)
+            }
         }
     }
 

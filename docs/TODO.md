@@ -94,6 +94,8 @@ ging; in jedem Commit steht, woher er stammt. Im 0.5-Stand bleibt es ebenfalls, 
 - [ ] (ansehen) **Die Zeile „… hat eine Seite geöffnet“ war nie zu sehen:** Ihr Fenster war seit dem 24.12. 0 × 0 Punkte groß und galt trotzdem als sichtbar, L3 + R3 öffnete also eine Seite, von der keiner wusste. Gefunden mit einem
       Bildschirmfoto im Spieletest, behoben in `GamePageNote.line`; der Test misst jetzt das echte Fenster und nicht nur eine Zeichnung.
 - [ ] (ansehen) **Zurück von der Seite im Browser ohne Flackern:** Chrome und Cat Quest holten sich am 1.1. gut fünf Sekunden lang gegenseitig nach vorn. Im Konsolenmodus wird der Browser jetzt ausgeblendet, bevor das Spiel kommt; „Seite zeigen“ holt ihn zurück.
+      Im Spieletest um 16:46 sprang der Browser danach noch ein- bis zweimal vor: Cat Quest minimiert sich hinter ihm und bekam den Platz vorne, während sein Fenster noch verschwand, und Nightforge holte das Browserfenster
+      selbst wieder (`reachWindowOverGame`). Jetzt wartet `backFromPage`, bis das Fenster weg ist, und der Vorhang deckt den Weg zurück. Spiele, die ihr Bild behalten, kommen weiter ohne Vorhang.
 - [x] Gegenlesen vor dem letzten Bau: 4K kommt auch nach „Spiel neu starten“, nach einem zweiten Grafikweg und nach einem Spiel zurück, dessen letzter Prozess erst später endet. Eine Seite, die der Spieler geöffnet hat, holt das Spiel nicht mehr weg.
 - [ ] (später) Aus demselben Gegenlesen: Scheitert das Hochladen eines Spielstands erst nach 90 s oder nach dem Schließen von „Willkommen zurück“, steht das nirgends mehr. Ein Fernseher mit 120 Hz fällt auf 1080p, wenn das Spiel 1080p mit 60 Hz will.
       Wählt jemand beim ersten Start eines Unity-Spiels ein Fenster in Bildschirmgröße, wird daraus beim zweiten Start einmal Vollbild.

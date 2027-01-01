@@ -31,6 +31,33 @@ struct GamePages {
     /// between (Cat Quest on the TV, 1.1.2027). “Show page” and the Dock bring it back. At a desk it may stand beside the game.
     static func hidesBrowser(consoleMode: Bool, browserInFront: Bool) -> Bool { consoleMode && browserInFront }
 
+    /// The way from a page back into the game (LibraryModel.backFromPage), a look every tenth of a second. A game that minimises
+    /// itself behind another app, as Unity does, was still at it as it got the front: its window went while it was active, macOS
+    /// gave the front to the next app, and the desktop flashed in between (Cat Quest on the TV, 1.1.2027). So its window gets
+    /// the time to go first, and the curtain covers the way. A game that keeps its picture comes back without one.
+    struct Return {
+        enum Step: Equatable { case wait, again, done }
+        /// How long its window may take to go; still there after that, it stays.
+        static let looksForMinimise = 6
+        /// The curtain goes once the game has stood in front with its picture this long.
+        static let steadyLooks = 3
+        /// In front without it this long: fetched once more.
+        static let awayLooks = 8
+        static let fetches = 2
+        /// After that the stage's own patience has the curtain (GameStage.curtainEnds).
+        static let looks = 60
+        private var steady = 0, away = 0, fetched = 0
+
+        mutating func look(gameFront: Bool, picture: Bool) -> Step {
+            steady = gameFront && picture ? steady + 1 : 0
+            away = gameFront ? 0 : away + 1
+            if steady >= Self.steadyLooks { return .done }
+            guard away >= Self.awayLooks, fetched < Self.fetches else { return .wait }
+            (away, fetched) = (0, fetched + 1)
+            return .again
+        }
+    }
+
     /// A browser came to the front. `later`: the curtain has the start, the line comes once it has sunk.
     mutating func browserCame(_ look: Look) -> Step {
         guard !look.ending, !look.left, !look.handsOff, !look.playerActed else { return .leave }
