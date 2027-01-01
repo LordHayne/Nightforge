@@ -31,11 +31,16 @@ GAME='C:\Games\Test Game\bin\game.exe'
 failed=0
 # run <what> <expected> <log lines, a number or "some"> <program as argv[0], or "loader"> <probe's arguments …>
 run() {
-  local what="$1" expected="$2" wanted="$3" program="$4" got lines
+  local what="$1" expected="$2" wanted="$3" program="$4" got lines try
   shift 4
-  got="$( (env -i HOME="$WORK/home" PATH="/usr/bin:/bin" LIBRARY="$WORK/hide-steam-dock.dylib" \
-          /bin/bash -c 'export DYLD_INSERT_LIBRARIES="$LIBRARY"; exec -a "$0" "$@"' "$program" "$WORK/probe" "$@") 2> "$WORK/stderr")" || got="crashed ($?)"
-  lines="$(grep -c "Runs on after a pause" "$WORK/stderr" || true)"
+  for try in 1 2 3 4 5; do
+    got="$( (env -i HOME="$WORK/home" PATH="/usr/bin:/bin" LIBRARY="$WORK/hide-steam-dock.dylib" \
+            /bin/bash -c 'export DYLD_INSERT_LIBRARIES="$LIBRARY"; exec -a "$0" "$@"' "$program" "$WORK/probe" "$@") 2> "$WORK/stderr")" || got="crashed ($?)"
+    lines="$(grep -c "Runs on after a pause" "$WORK/stderr" || true)"
+    # On a busy machine macOS now and then ends the one wait by itself as the program runs on (1.1.2027: GitHub, and here 24 of
+    # 810 runs without the library). That says nothing about the library, so once more. It wakes all of them and writes a line.
+    [ "$expected" = "$UNTOUCHED" ] && [ "$got" = "$BY_ITSELF" ] && [ "$lines" = 0 ] || break
+  done
   [ "$got" = "$expected" ] || { echo "✗ $what: expected \"$expected\", got \"$got\""; failed=1; }
   if [ "$wanted" = some ]; then [ "$lines" -ge 1 ] || { echo "✗ $what: no line in the log"; failed=1; }
   else [ "$lines" = "$wanted" ] || { echo "✗ $what: $lines log lines, expected $wanted"; failed=1; }; fi
@@ -45,6 +50,7 @@ permit() { printf '%s\nC:\\Games\\Test Game\n' "$1" > "$FOLDER/play-permit"; }
 SIGNALS="$("$WORK/probe" signals)"
 HELPED="signal heard, waits asked again, other waits left alone, handlers $SIGNALS, sums right"
 UNTOUCHED="signal lost, waits left alone, other waits left alone, handlers $SIGNALS, sums right"
+BY_ITSELF="signal heard, waits some asked again, other waits left alone, handlers $SIGNALS, sums right"
 
 rm -f "$FOLDER/play-permit"
 run "no permit (a game with an anti-cheat)" "$UNTOUCHED" 0 "$GAME" pause
