@@ -6709,7 +6709,8 @@ final class LibraryModel: ObservableObject {
                     await Engine.offMain {
                         D3DMetalPace.prepare(limit: frameLimit, installDir: installDir, handsOff: handsOff, d3dMetal: d3dMetal)
                         // … and for what the library does in the game's window, on every way (the display switched live).
-                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff)
+                        let retina = viaSteam ? Engine.retinaModeForStart : Engine.retinaModeApplied
+                        PlayPermit.prepare(installDir: installDir, handsOff: handsOff, allows: PlayPermit.allows(retina: retina))
                     }
                 }
                 raiseCurtain(for: game)

@@ -368,6 +368,7 @@ enum GameDisplay {
     static func enterGame() {
         running = true
         unseen.gameBegan()
+        TVPicture.gameBegins()
         followSound(.gameStarts)  // before the game: Wine takes the output when it starts
         guard let game = screen.flatMap(id) else { return }
         becomeMain(game)
@@ -402,6 +403,7 @@ enum GameDisplay {
         MacScreen.back("the game has ended")
         GameAudio.gameEnded()
         if !onMain { restoreLeftover() }
+        TVPicture.gameEnded()
         // A TV came while the game ran, or console mode changed: its place and its picture now.
         guard picture.gameEnded() else { return }
         Task {

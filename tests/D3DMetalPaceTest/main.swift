@@ -153,14 +153,18 @@ struct D3DMetalPaceTest {
         // What the library may do in the game's window: a 10-bit picture as macOS shows it Direct for every game, unless the
         // hidden switch says no; never anything with an anti-cheat.
         let own = TestDefaults.suite("play-permit")
-        check(PlayPermit.allows(defaults: own) == [.display, .direct, .memory, .resume],
+        check(PlayPermit.allows(retina: false, defaults: own) == [.display, .direct, .memory, .resume, .sharp],
               "without a word of the player's: the display, Direct, the memory put right and the waits woken after a pause, no measuring")
         own.set(false, forKey: PlayPermit.blueFirstKey)
-        check(PlayPermit.allows(defaults: own) == [.display, .memory, .resume], "the way out takes Direct away and nothing else")
+        check(PlayPermit.allows(retina: false, defaults: own) == [.display, .memory, .resume, .sharp], "the way out takes Direct away and nothing else")
         own.set(false, forKey: PlayPermit.memoryKey)
-        check(PlayPermit.allows(defaults: own) == [.display, .resume], "the memory's way out as well")
+        check(PlayPermit.allows(retina: false, defaults: own) == [.display, .resume, .sharp], "the memory's way out as well")
         own.set(false, forKey: PlayPermit.resumeKey)
-        check(PlayPermit.allows(defaults: own) == .display, "and the one of the waits after a pause")
+        check(PlayPermit.allows(retina: false, defaults: own) == [.display, .sharp], "and the one of the waits after a pause")
+        check(PlayPermit.allows(retina: true, defaults: own) == .display, "in Wine's Retina mode a game's full screen is as Wine makes it")
+        own.set(false, forKey: PlayPermit.sharpKey)
+        check(PlayPermit.allows(retina: false, defaults: own) == .display, "and the sharp picture's way out")
+        own.removeObject(forKey: PlayPermit.sharpKey)
         own.removeObject(forKey: PlayPermit.resumeKey)
         own.removeObject(forKey: PlayPermit.memoryKey)
         own.removeObject(forKey: PlayPermit.blueFirstKey)
@@ -168,9 +172,9 @@ struct D3DMetalPaceTest {
         try? FileManager.default.createDirectory(at: permits, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: permits) }
         let window = permits.appendingPathComponent(PlayPermit.name)
-        PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(defaults: own), file: window)
-        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("177\n") == true, "all four reach the library as its numbers say")
-        PlayPermit.prepare(installDir: permits, handsOff: true, allows: PlayPermit.allows(defaults: own), file: window)
+        PlayPermit.prepare(installDir: permits, handsOff: false, allows: PlayPermit.allows(retina: false, defaults: own), file: window)
+        check((try? String(contentsOf: window, encoding: .utf8))?.hasPrefix("433\n") == true, "all five reach the library as its numbers say")
+        PlayPermit.prepare(installDir: permits, handsOff: true, allows: PlayPermit.allows(retina: false, defaults: own), file: window)
         check(!FileManager.default.fileExists(atPath: window.path), "an anti-cheat: no permit, so nothing in its process")
         // The permit doesn't outlast the play: `clear` takes this file away and nothing else beside it.
         let permitDir = FileManager.default.temporaryDirectory.appendingPathComponent("pace-clear-\(UUID().uuidString)")

@@ -114,6 +114,8 @@ enum TVPicture {
     /// Console mode was off and on again within the moment a change takes: looked at once more after it.
     private static var again = false
     private static var looked = false
+    /// Nightforge's picture stood on the TV as the game began.
+    private static var stoodAtStart = false
 
     /// The picture stands: the opening may play. Not before the first look at the start (GameDisplay.follow), when the
     /// window is where it will be.
@@ -224,6 +226,33 @@ enum TVPicture {
         follow(consoleMode: ConsoleMode.isOn(defaults), tv: tv, defaults: defaults)
     }
 
+    /// A game begins: whether the picture is Nightforge's. One the player chose over it by then stays after the game, too.
+    static func gameBegins() { stoodAtStart = held.map(isOurs) ?? false }
+
+    /// The game has ended. One with a full screen of its own can leave the TV on the player's own settings (Dishonored 2 on
+    /// 1.1.2027: 4K before it, 1080p from then on, and Nightforge never looked again). macOS puts them back as the game's last
+    /// process goes, which can be a moment later: so once now and once after `settles`.
+    static func gameEnded() {
+        guard stoodAtStart else { return }
+        stoodAtStart = false
+        Task {
+            if bringBack() { return }
+            await screens.wait(settles)
+            _ = bringBack()
+        }
+    }
+
+    /// Nightforge's picture again where the TV shows the one from before it. Another one is the player's choice meanwhile.
+    private static func bringBack() -> Bool {
+        guard let held, !changing, !screens.gameRuns(), screens.online(held.display),
+              let now = screens.current(held.display), !now.mode.same(as: held.mode), now.mode.same(as: held.before.mode),
+              let wanted = screens.all(held.display).first(where: { $0.mode.same(as: held.mode) })
+        else { return false }
+        let worked = screens.set(held.display, wanted)
+        GameLog.note("TV picture: \(held.mode.name) again, the game had left \(now.mode.name)\(worked ? "" : " – macOS didn't change it")")
+        return worked
+    }
+
     /// The TV went with Nightforge's picture on it.
     private static func lost(_ held: Held) {
         self.held = nil
@@ -267,7 +296,7 @@ enum TVPicture {
         gone = nil
         goneAt = -.infinity
         (resting, drops, refusals) = ([:], [:], [:])
-        (changing, again, looked) = (false, false, false)
+        (changing, again, looked, stoodAtStart) = (false, false, false, false)
     }
 
     private static func isOurs(_ held: Held) -> Bool { screens.current(held.display)?.mode.same(as: held.mode) ?? false }
