@@ -3,7 +3,7 @@
  "sources": {
   "umu-protonfixes": {
    "url": "https://github.com/Open-Wine-Components/umu-protonfixes",
-   "commit": "0b8253a84f045d0801e6ed983fd10568f5144228",
+   "commit": "4a18219fd892b873360840f719330e2719a4e766",
    "license": "BSD-2-Clause"
   },
   "geforce-now": {
@@ -4126,6 +4126,14 @@
    "antiCheatOnline": [
     "Easy Anti-Cheat"
    ]
+  },
+  "1741140": {
+   "name": "War Wind",
+   "winetricks": [
+    "cinepak"
+   ],
+   "partial": true,
+   "source": "umu"
   },
   "1743770": {
    "name": "Propnight",
@@ -9227,5 +9235,5 @@
    "reports": 4
   }
  },
- "generated": "2026-12-29T13:00:08Z"
+ "generated": "2027-01-02T11:43:57Z"
 }
